@@ -3,107 +3,50 @@ using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供宠物数据的搜索及单选或多选交互。</summary>
 public class CompanionCombo : LuminaComboBase<Companion>
 {
-    public CompanionCombo
+    /// <summary>创建宠物选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="companions">可选宠物；未指定时使用全部具名宠物。</param>
+    public CompanionCombo(string id, IEnumerable<Companion> companions = null) : base
     (
-        string                 id,
-        IEnumerable<Companion> companions = null
-    ) : base(id, null)
-    {
-        var data = companions ?? LuminaGetter.Get<Companion>().Where(x => !string.IsNullOrEmpty(x.Singular.ToString()));
-        Searcher = new LuminaSearcher<Companion>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Singular.ToString(),
-                GetDescription
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        companions ?? LuminaGetter.Get<Companion>().Where(x => !string.IsNullOrEmpty(x.Singular.ToString())),
+        [
+            x => x.RowId.ToString(),
+            x => x.Singular.ToString(),
+            GetDescription
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(6382),
+                x => DrawIconTextCell(x.Icon, x.Singular.ToString()),
+                50
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
+        Companion companion
+    ) =>
+        companion.Singular.ToString();
+
+    protected override string GetTooltipText
+    (
+        Companion          companion,
         ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"{SelectedItem.Singular.ToString()}";
-        }
-
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.Count}] {SelectedItems.First().Singular.ToString()}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        2;
+    ) =>
+        GetDescription(companion);
 
     protected override bool CanDrawItem
     (
         Companion item
     ) =>
         ITextureProvider.Instance().TryGetFromGameIcon(new(item.Icon), out _);
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected", ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###Companion", ImGuiTableColumnFlags.WidthStretch, 50);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(6382));
-    }
-
-    protected override bool DrawDataColumns
-    (
-        Companion          companion,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        var name        = companion.Singular.ToString();
-        var description = GetDescription(companion);
-        var displayText = $"{name}";
-
-        ImGui.TableNextColumn();
-
-        var clicked = ITextureProvider.Instance().TryGetFromGameIcon(new(companion.Icon), out var texture) ?
-                          ImGuiOm.SelectableImageWithText
-                          (
-                              texture.GetWrapOrEmpty().Handle,
-                              new(ImGui.GetTextLineHeightWithSpacing()),
-                              displayText,
-                              mode == ComboSelectionMode.Checkbox && isSelected,
-                              GetSelectableFlags(mode)
-                          ) :
-                          ImGui.Selectable
-                          (
-                              $"{displayText}##Companion_{companion.RowId}_{name}",
-                              mode == ComboSelectionMode.Checkbox && isSelected,
-                              GetSelectableFlags(mode)
-                          );
-
-        if (!string.IsNullOrWhiteSpace(description))
-            ImGuiOm.TooltipHover(description);
-
-        return clicked;
-    }
 
     private static string GetDescription
     (

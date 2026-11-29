@@ -4,108 +4,66 @@ using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供副本数据的搜索、等级与所在地展示，以及单选或多选交互。</summary>
 public class ContentSelectCombo : LuminaComboBase<ContentFinderCondition>
 {
-    public ContentSelectCombo
+    /// <summary>创建副本选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="contents">可选副本；未指定时使用全部副本。</param>
+    public ContentSelectCombo(string id, IEnumerable<ContentFinderCondition> contents = null) : base
     (
-        string                              id,
-        IEnumerable<ContentFinderCondition> contents = null
-    ) : base(id, null)
-    {
-        var data = contents ?? Sheets.Contents.Values;
-        Searcher = new LuminaSearcher<ContentFinderCondition>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Name.ToString(),
-                x => x.TerritoryType.ValueNullable?.PlaceName.ValueNullable?.Name.ToString() ?? string.Empty
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        contents ?? Sheets.Contents.Values,
+        [
+            x => x.RowId.ToString(),
+            x => x.Name.ToString(),
+            x => x.TerritoryType.ValueNullable?.PlaceName.ValueNullable?.Name.ToString() ?? string.Empty
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Fixed
+            (
+                string.Empty,
+                ImGui.GetFrameHeight,
+                x => DrawIconCell(x.ContentType.ValueNullable?.Icon ?? 0)
+            ),
+            ComboColumn.Fixed
+            (
+                LuminaWrapper.GetAddonText(335),
+                () => ImGui.CalcTextSize(LuminaWrapper.GetAddonText(335)).X,
+                x => DrawTextCell(x.ClassJobLevelRequired.ToString())
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(14098),
+                x => DrawTextCell(x.Name.ToString()),
+                40
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(870),
+                x => DrawTextCell(x.TerritoryType.ValueNullable?.PlaceName.ValueNullable?.Name.ToString() ?? string.Empty),
+                40
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
-        ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"{SelectedItem.Name.ToString()}";
-        }
+        ContentFinderCondition content
+    ) =>
+        content.Name.ToString();
 
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.Count}] {SelectedItems.First().Name.ToString()}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        5;
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected", ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###Icon",      ImGuiTableColumnFlags.WidthFixed,   20f * GlobalUIScale);
-        ImGui.TableSetupColumn("###Level",     ImGuiTableColumnFlags.WidthFixed,   ImGui.CalcTextSize(LuminaWrapper.GetAddonText(335)).X);
-        ImGui.TableSetupColumn("###DutyName",  ImGuiTableColumnFlags.WidthStretch, 40);
-        ImGui.TableSetupColumn("###PlaceName", ImGuiTableColumnFlags.WidthStretch, 40);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(335));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(14098));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(870));
-    }
-
-    protected override bool DrawDataColumns
+    protected override void DrawTooltip
     (
         ContentFinderCondition content,
-        ComboSelectionMode     mode,
-        bool                   isSelected
+        ComboSelectionMode     mode
     )
     {
-        var contentName = content.Name.ToString();
-        var placeName   = content.TerritoryType.ValueNullable?.PlaceName.ValueNullable?.Name.ToString() ?? string.Empty;
+        if (!ITextureProvider.Instance().TryGetFromGameIcon(new(content.Image), out var image))
+            return;
 
-        ImGui.TableNextColumn();
-        if (ITextureProvider.Instance().TryGetFromGameIcon(new(content.ContentType.ValueNullable?.Icon ?? 0), out var icon))
-            ImGui.Image(icon.GetWrapOrEmpty().Handle, ScaledVector2(20f));
-
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(content.ClassJobLevelRequired.ToString());
-
-        ImGui.TableNextColumn();
-        var clicked = ImGui.Selectable
-        (
-            $"{contentName}##Content_{content.RowId}",
-            mode == ComboSelectionMode.Checkbox && isSelected,
-            GetSelectableFlags(mode)
-        );
-
-        if (ITextureProvider.Instance().TryGetFromGameIcon(new(content.Image), out var image) && ImGui.IsItemHovered())
-        {
-            using (ImRaii.Tooltip())
-                ImGui.Image(image.GetWrapOrEmpty().Handle, image.GetWrapOrEmpty().Size / 2);
-        }
-
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(placeName);
-        return clicked;
+        using (ImRaii.Tooltip())
+            ImGui.Image(image.GetWrapOrEmpty().Handle, image.GetWrapOrEmpty().Size / 2);
     }
 }

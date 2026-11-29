@@ -3,109 +3,51 @@ using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供物品数据的搜索、品级展示及单选或多选交互。</summary>
 public class ItemSelectCombo : LuminaComboBase<Item>
 {
-    public ItemSelectCombo
+    /// <summary>创建物品选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="items">可选物品；未指定时使用全部具名物品。</param>
+    public ItemSelectCombo(string id, IEnumerable<Item> items = null) : base
     (
-        string            id,
-        IEnumerable<Item> items = null
-    ) : base(id, null)
-    {
-        var data = items ?? LuminaGetter.Get<Item>().Where(x => !string.IsNullOrEmpty(x.Name.ToString()));
-        Searcher = new LuminaSearcher<Item>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Name.ToString(),
-                x => x.Description.ToString(),
-                x => x.LevelEquip.ToString(),
-                x => x.LevelItem.RowId.ToString(),
-                x => x.ItemUICategory.ValueNullable?.Name.ToString() ?? string.Empty
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        items ?? LuminaGetter.Get<Item>().Where(x => !string.IsNullOrEmpty(x.Name.ToString())),
+        [
+            x => x.RowId.ToString(),
+            x => x.Name.ToString(),
+            x => x.Description.ToString(),
+            x => x.LevelEquip.ToString(),
+            x => x.LevelItem.RowId.ToString(),
+            x => x.ItemUICategory.ValueNullable?.Name.ToString() ?? string.Empty
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Fixed
+            (
+                LuminaWrapper.GetAddonText(7873),
+                () => ImGui.CalcTextSize($"14{LuminaWrapper.GetAddonText(7873)}").X,
+                x => DrawTextCell(x.LevelItem.RowId.ToString())
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(520),
+                x => DrawIconTextCell(x.Icon, x.Name.ToString()),
+                80
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
-        ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"[{SelectedItem.LevelItem.RowId}] {SelectedItem.Name.ToString()}";
-        }
+        Item item
+    ) =>
+        $"[{item.LevelItem.RowId}] {item.Name.ToString()}";
 
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.First().LevelItem.RowId}] {SelectedItems.First().Name.ToString()}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        3;
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected",  ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###ItemLevel", ImGuiTableColumnFlags.WidthFixed,   ImGui.CalcTextSize($"14{LuminaWrapper.GetAddonText(7873)}").X);
-        ImGui.TableSetupColumn("###Item",      ImGuiTableColumnFlags.WidthStretch, 80);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(7873));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(520));
-    }
-
-    protected override bool DrawDataColumns
+    protected override string GetTooltipText
     (
         Item               item,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        var itemName     = item.Name.ToString();
-        var description  = item.Description.ToString();
-        var displayText  = $"{itemName}";
-        var selectableID = $"##Item_{item.RowId}_{itemName}";
-
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(item.LevelItem.RowId.ToString());
-
-        ImGui.TableNextColumn();
-
-        var clicked = ITextureProvider.Instance().TryGetFromGameIcon(new(item.Icon), out var texture) ?
-                          ImGuiOm.SelectableImageWithText
-                          (
-                              texture.GetWrapOrEmpty().Handle,
-                              new(ImGui.GetTextLineHeightWithSpacing()),
-                              displayText,
-                              isSelected,
-                              GetSelectableFlags(mode)
-                          ) :
-                          ImGui.Selectable
-                          (
-                              $"{displayText}{selectableID}",
-                              isSelected,
-                              GetSelectableFlags(mode)
-                          );
-
-        if (!string.IsNullOrWhiteSpace(description))
-            ImGuiOm.TooltipHover(description);
-
-        return clicked;
-    }
+        ComboSelectionMode mode
+    ) =>
+        item.Description.ToString();
 }

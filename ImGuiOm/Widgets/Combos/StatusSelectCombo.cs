@@ -4,97 +4,54 @@ using Status = Lumina.Excel.Sheets.Status;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供状态数据的搜索、图标与适用职业展示，以及单选或多选交互。</summary>
 public class StatusSelectCombo : LuminaComboBase<Status>
 {
-    public StatusSelectCombo
+    /// <summary>创建状态选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="statuses">可选状态；未指定时使用全部状态。</param>
+    public StatusSelectCombo(string id, IEnumerable<Status> statuses = null) : base
     (
-        string              id,
-        IEnumerable<Status> statuses = null
-    ) : base(id, null)
-    {
-        var data = statuses ?? Sheets.Statuses.Values;
-        Searcher = new LuminaSearcher<Status>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Name.ToString(),
-                x => x.Description.ToString() ?? string.Empty
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        statuses ?? Sheets.Statuses.Values,
+        [
+            x => x.RowId.ToString(),
+            x => x.Name.ToString(),
+            x => x.Description.ToString() ?? string.Empty
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(294),
+                x => DrawTextCell(x.ClassJobCategory.ValueNullable?.Name.ToString() ?? string.Empty),
+                40
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(1340),
+                x => DrawIconTextCell(x.Icon, x.Name.ToString()),
+                50
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
+        Status status
+    ) =>
+        status.Name.ToString();
+
+    protected override string GetTooltipText
+    (
+        Status             status,
         ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"{SelectedItem.Name.ToString()}";
-        }
-
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.Count}] {SelectedItems.First().Name.ToString()}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        3;
+    ) =>
+        status.Description.ToString();
 
     protected override bool CanDrawItem
     (
         Status item
     ) =>
         ITextureProvider.Instance().TryGetFromGameIcon(new(item.Icon), out _);
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected", ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###Job",      ImGuiTableColumnFlags.WidthStretch, 40);
-        ImGui.TableSetupColumn("###Status",   ImGuiTableColumnFlags.WidthStretch, 50);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(294));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(1340));
-    }
-
-    protected override bool DrawDataColumns
-    (
-        Status             status,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        ITextureProvider.Instance().TryGetFromGameIcon(new(status.Icon), out var texture);
-
-        ImGui.TableNextColumn();
-        var clicked = ImGui.Selectable
-        (
-            $"{status.ClassJobCategory.ValueNullable?.Name.ToString() ?? string.Empty}##Status_{status.RowId}_{status.Name.ToString()}",
-            mode == ComboSelectionMode.Checkbox && isSelected,
-            GetSelectableFlags(mode)
-        );
-
-        ImGuiOm.TooltipHover(status.Description.ToString());
-
-        ImGui.TableNextColumn();
-        ImGuiOm.TextImage(status.Name.ToString(), texture.GetWrapOrEmpty().Handle, new(ImGui.GetTextLineHeightWithSpacing()));
-        return clicked;
-    }
 }

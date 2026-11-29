@@ -1,97 +1,53 @@
-using Lumina.Excel.Sheets;
 using OmenTools.Info.Lumina;
 using OmenTools.Info.Lumina.ExtraSheets;
 using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供服务器数据的搜索、大区展示及单选或多选交互。</summary>
 public class WorldSelectCombo : LuminaComboBase<WorldTemp>
 {
-    public WorldSelectCombo
+    /// <summary>创建服务器选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="worlds">可选服务器；未指定时使用全部服务器。</param>
+    public WorldSelectCombo(string id, IEnumerable<WorldTemp> worlds = null) : base
     (
-        string             id,
-        IEnumerable<WorldTemp> worlds = null
-    ) : base(id, null)
-    {
-        var data = worlds ?? Sheets.Worlds.Values;
-        Searcher = new LuminaSearcher<WorldTemp>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Name.ToString(),
-                x => x.DataCenter.Value.Name.ToString()
-            ],
-            x => x.OrderBy(w => w.UserType)
-                  .ThenBy(w => w.DataCenter.RowId),
-            200
-        );
-    }
+        id,
+        worlds ?? Sheets.Worlds.Values,
+        [
+            x => x.RowId.ToString(),
+            x => x.Name.ToString(),
+            x => x.DataCenter.Value.Name.ToString()
+        ],
+        x => x.OrderBy(w => w.UserType)
+              .ThenBy(w => w.DataCenter.RowId)
+    ) =>
+        Columns =
+        [
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(16222),
+                x => DrawTextCell(x.Name.ToString()),
+                50
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetLobbyText(802),
+                x => DrawTextCell(x.DataCenter.Value.Name.ToString()),
+                40
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
-        ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"[{SelectedItem.DataCenter.Value.Name.ToString()}] {SelectedItem.Name.ToString()}";
-        }
+        WorldTemp world
+    ) =>
+        $"[{world.DataCenter.Value.Name.ToString()}] {world.Name.ToString()}";
 
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.First().DataCenter.Value.Name.ToString()}] {SelectedItems.First().Name.ToString()}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        3;
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected",   ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###World",      ImGuiTableColumnFlags.WidthStretch, 50);
-        ImGui.TableSetupColumn("###DataCenter", ImGuiTableColumnFlags.WidthStretch, 40);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(16222));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetLobbyText(802));
-    }
-
-    protected override bool DrawDataColumns
+    protected override string GetTooltipText
     (
         WorldTemp          world,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        var worldName = world.Name.ToString();
-
-        ImGui.TableNextColumn();
-        var clicked = ImGui.Selectable
-        (
-            $"{worldName}##World_{world.RowId}",
-            isSelected,
-            GetSelectableFlags(mode)
-        );
-
-        ImGuiOm.TooltipHover(worldName);
-
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(world.DataCenter.Value.Name.ToString());
-        return clicked;
-    }
+        ComboSelectionMode mode
+    ) =>
+        world.Name.ToString();
 }

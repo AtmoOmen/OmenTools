@@ -4,105 +4,53 @@ using Action = Lumina.Excel.Sheets.Action;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供技能数据的搜索、职业与等级展示，以及单选或多选交互。</summary>
 public class ActionSelectCombo : LuminaComboBase<Action>
 {
-    public ActionSelectCombo
+    /// <summary>创建技能选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="actions">可选技能；未指定时使用全部玩家技能。</param>
+    public ActionSelectCombo(string id, IEnumerable<Action> actions = null) : base
     (
-        string              id,
-        IEnumerable<Action> actions = null
-    ) : base(id, null)
-    {
-        var data = actions ?? Sheets.PlayerActions.Values;
-        Searcher = new LuminaSearcher<Action>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Name.ToString(),
-                x => x.ClassJob.ValueNullable?.Name.ToString() ?? string.Empty
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        actions ?? Sheets.PlayerActions.Values,
+        [
+            x => x.RowId.ToString(),
+            x => x.Name.ToString(),
+            x => x.ClassJobCategory.ValueNullable?.Name.ToString() ?? string.Empty
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(294),
+                x => DrawTextCell(x.ClassJobCategory.ValueNullable?.Name.ToString() ?? string.Empty),
+                20
+            ),
+            ComboColumn.Fixed
+            (
+                LuminaWrapper.GetAddonText(335),
+                () => ImGui.CalcTextSize("1234").X,
+                x => DrawTextCell(x.ClassJobLevel.ToString())
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(1340),
+                x => DrawIconTextCell(x.Icon, x.Name.ToString()),
+                50
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
-        ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"[{SelectedItem.ClassJobCategory.ValueNullable?.Name.ToString()}] {SelectedItem.Name.ToString()}";
-        }
-
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.First().ClassJobCategory.ValueNullable?.Name.ToString()}] " +
-                   $"{SelectedItems.First().Name.ToString()}";
-    }
-
-    protected override int GetTableColumnCount() =>
-        4;
+        Action action
+    ) =>
+        $"[{action.ClassJobCategory.ValueNullable?.Name.ToString()}] {action.Name.ToString()}";
 
     protected override bool CanDrawItem
     (
         Action item
     ) =>
         ITextureProvider.Instance().TryGetFromGameIcon(new(item.Icon), out _);
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected", ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###Job",      ImGuiTableColumnFlags.WidthStretch, 20);
-        ImGui.TableSetupColumn("###Level",    ImGuiTableColumnFlags.WidthFixed,   ImGui.CalcTextSize("1234").X);
-        ImGui.TableSetupColumn("###Action",   ImGuiTableColumnFlags.WidthStretch, 50);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(294));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(335));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(1340));
-    }
-
-    protected override bool DrawDataColumns
-    (
-        Action             action,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        ITextureProvider.Instance().TryGetFromGameIcon(new(action.Icon), out var texture);
-
-        var actionName = action.Name.ToString();
-        var jobName    = action.ClassJobCategory.ValueNullable?.Name.ToString() ?? string.Empty;
-
-        ImGui.TableNextColumn();
-        var clicked = ImGui.Selectable
-        (
-            $"{jobName}##Action_{action.RowId}_{action.Name.ToString()}",
-            mode == ComboSelectionMode.Checkbox && isSelected,
-            GetSelectableFlags(mode)
-        );
-
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(action.ClassJobLevel.ToString());
-
-        ImGui.TableNextColumn();
-        ImGuiOm.TextImage($"{actionName}", texture.GetWrapOrEmpty().Handle, new(ImGui.GetTextLineHeightWithSpacing()));
-        return clicked;
-    }
 }

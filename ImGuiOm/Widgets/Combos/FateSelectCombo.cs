@@ -3,100 +3,58 @@ using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供临危受命数据的搜索、等级展示，以及单选或多选交互。</summary>
 public class FateSelectCombo : LuminaComboBase<Fate>
 {
-    public FateSelectCombo
+    /// <summary>创建临危受命选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="fates">可选临危受命；未指定时使用全部具名临危受命。</param>
+    public FateSelectCombo(string id, IEnumerable<Fate> fates = null) : base
     (
-        string            id,
-        IEnumerable<Fate> fates = null
-    ) : base(id, null)
-    {
-        var data = fates ?? LuminaGetter.Get<Fate>().Where(x => !string.IsNullOrEmpty(x.Name.ToString())).OrderBy(x => x.ClassJobLevel);
-        Searcher = new LuminaSearcher<Fate>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.Name.ToString(),
-                x => x.Description.ToString(),
-                x => x.Objective.ToString()
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        fates ??
+        LuminaGetter.Get<Fate>()
+                    .Where(x => !string.IsNullOrEmpty(x.Name.ToString()))
+                    .OrderBy(x => x.ClassJobLevel),
+        [
+            x => x.RowId.ToString(),
+            x => x.Name.ToString(),
+            x => x.Description.ToString(),
+            x => x.Objective.ToString()
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Fixed
+            (
+                LuminaWrapper.GetAddonText(335),
+                () => ImGui.CalcTextSize("1234").X,
+                x => DrawTextCell(x.ClassJobLevel.ToString())
+            ),
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(1340),
+                x => DrawIconTextCell(x.Icon, x.Name.ToString()),
+                40
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
+        Fate fate
+    ) =>
+        fate.Name.ToString();
+
+    protected override string GetTooltipText
+    (
+        Fate               fate,
         ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"{SelectedItem.Name.ToString()}";
-        }
-
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"[{SelectedItems.Count}] {SelectedItems.First().Name.ToString()}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        3;
+    ) =>
+        fate.Description.ToString();
 
     protected override bool CanDrawItem
     (
         Fate item
     ) =>
         ITextureProvider.Instance().TryGetFromGameIcon(new(item.Icon), out _);
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected", ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###Level",    ImGuiTableColumnFlags.WidthFixed,   ImGui.CalcTextSize("1234").X);
-        ImGui.TableSetupColumn("###Fate",     ImGuiTableColumnFlags.WidthStretch, 40);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(335));
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(1340));
-    }
-
-    protected override bool DrawDataColumns
-    (
-        Fate               fate,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        ITextureProvider.Instance().TryGetFromGameIcon(new(fate.Icon), out var texture);
-
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(fate.ClassJobLevel.ToString());
-
-        ImGui.TableNextColumn();
-        var clicked = ImGuiOm.SelectableImageWithText
-        (
-            texture.GetWrapOrEmpty().Handle,
-            new(ImGui.GetTextLineHeight()),
-            fate.Name.ToString(),
-            mode == ComboSelectionMode.Checkbox && isSelected,
-            GetSelectableFlags(mode)
-        );
-
-        ImGuiOm.TooltipHover(fate.Description.ToString());
-        return clicked;
-    }
 }

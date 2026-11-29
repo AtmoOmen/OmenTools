@@ -4,93 +4,50 @@ using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.ImGuiOm.Widgets.Combos;
 
+/// <summary>提供聊天记录文本的搜索、渲染及单选或多选交互。</summary>
 public class LogMessageCombo : LuminaComboBase<LogMessage>
 {
-    public LogMessageCombo
+    /// <summary>创建聊天记录选择控件，可通过数据源限定可选范围。</summary>
+    /// <param name="id">控件唯一标识。</param>
+    /// <param name="logMessages">可选聊天记录；未指定时使用全部聊天记录。</param>
+    public LogMessageCombo(string id, IEnumerable<LogMessage> logMessages = null) : base
     (
-        string                  id,
-        IEnumerable<LogMessage> logMessages = null
-    ) : base(id, null)
-    {
-        var data = logMessages ?? LuminaGetter.Get<LogMessage>();
-        Searcher = new LuminaSearcher<LogMessage>
-        (
-            data,
-            [
-                x => x.RowId.ToString(),
-                x => x.LogKind.Value.Format.ToMacroString(),
-                x => x.Text.ToMacroString()
-            ],
-            resultLimit: 200
-        );
-    }
+        id,
+        logMessages ?? LuminaGetter.Get<LogMessage>(),
+        [
+            x => x.RowId.ToString(),
+            x => x.LogKind.Value.Format.ToMacroString(),
+            x => x.Text.ToMacroString()
+        ]
+    ) =>
+        Columns =
+        [
+            ComboColumn.Stretch
+            (
+                LuminaWrapper.GetAddonText(2581),
+                x =>
+                {
+                    ImGui.AlignTextToFramePadding();
+                    ImGuiHelpers.SeStringWrapped(ISeStringEvaluator.Instance().EvaluateFromLogMessage(x.RowId));
+                }
+            )
+        ];
 
-    public override uint          SelectedID  { get; set; }
-    public override HashSet<uint> SelectedIDs { get; set; } = [];
-
-    protected override string GetPreviewText
+    protected override string GetItemPreviewText
     (
-        ComboSelectionMode mode
-    )
-    {
-        if (mode == ComboSelectionMode.Radio)
-        {
-            return SelectedItem.RowId == 0 ?
-                       string.Empty :
-                       $"{ISeStringEvaluator.Instance().EvaluateFromLogMessage(SelectedItem.RowId)}";
-        }
+        LogMessage logMessage
+    ) =>
+        $"{ISeStringEvaluator.Instance().EvaluateFromLogMessage(logMessage.RowId)}";
 
-        return SelectedItems.Count == 0 ?
-                   string.Empty :
-                   $"{ISeStringEvaluator.Instance().EvaluateFromLogMessage(SelectedItems.First().RowId)}...";
-    }
-
-    protected override int GetTableColumnCount() =>
-        2;
-
-    protected override void SetupColumns
-    (
-        ComboSelectionMode mode
-    )
-    {
-        ImGui.TableSetupColumn("###Selected", ImGuiTableColumnFlags.WidthFixed,   ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn("###Text",     ImGuiTableColumnFlags.WidthStretch);
-    }
-
-    protected override void DrawHeaders()
-    {
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        ImGui.TableNextColumn();
-        ImGui.TableNextColumn();
-        ImGui.TextUnformatted(LuminaWrapper.GetAddonText(2581));
-    }
-
-    protected override bool DrawDataColumns
+    protected override void DrawTooltip
     (
         LogMessage         logMessage,
-        ComboSelectionMode mode,
-        bool               isSelected
-    )
-    {
-        ImGui.TableNextColumn();
-
-        var cursorPos = ImGui.GetCursorPos();
-        var clicked = ImGui.Selectable
+        ComboSelectionMode mode
+    ) =>
+        DrawTextTooltip
         (
-            $"##LogMessage_{logMessage.RowId}",
-            isSelected,
-            GetSelectableFlags(mode)
+            $"{LuminaWrapper.GetAddonText(4098)}:\n\t{logMessage.LogKind.Value.Format.ToMacroString().Trim()}\n\n" +
+            $"{LuminaWrapper.GetAddonText(2581)}:\n\t{logMessage.Text.ToMacroString()}",
+            40f
         );
-
-        ImGuiOm.TooltipHover
-        (
-            $"{LuminaWrapper.GetAddonText(4098)}:\n\t{logMessage.LogKind.Value.Format.ToMacroString().Trim()}\n\n{LuminaWrapper.GetAddonText(2581)}:\n\t{logMessage.Text.ToMacroString()}",
-            40f * GlobalUIScale
-        );
-
-        ImGui.SameLine();
-        ImGui.SetCursorPos(cursorPos);
-        ImGuiHelpers.SeStringWrapped(ISeStringEvaluator.Instance().EvaluateFromLogMessage(logMessage.RowId));
-        return clicked;
-    }
 }
