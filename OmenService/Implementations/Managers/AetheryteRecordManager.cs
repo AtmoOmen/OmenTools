@@ -420,7 +420,10 @@ public class AetheryteRecordManager
     )
     {
         var aetheryteID = getAetheryteID(zoneID);
-        var data        = LuminaGetter.GetRowOrDefault<Aetheryte>(aetheryteID);
+        if (aetheryteID == 0)
+            return;
+
+        var data = LuminaGetter.GetRowOrDefault<Aetheryte>(aetheryteID);
         var marker = housingMarkers.Where(x => x.Map.Value.TerritoryType.RowId == zoneID)
                                    .FirstOrDefault(x => x.SubrowId             == markerSubrowID);
         if (data.RowId   == 0 ||
@@ -473,7 +476,8 @@ public class AetheryteRecordManager
             340 => 60U,
             341 => 61U,
             641 => 97U,
-            979 => 165U
+            979 => 165U,
+            _ => 0U
         };
 
     // 逆向来的
