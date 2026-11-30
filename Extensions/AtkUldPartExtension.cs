@@ -5,6 +5,8 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Kernel;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using InteropGenerator.Runtime;
 using OmenTools.Dalamud;
+using OmenTools.Info.Lumina.ULD;
+using OmenTools.Interop.Game.Lumina;
 
 namespace OmenTools.Extensions;
 
@@ -21,31 +23,31 @@ public static unsafe class AtkUldPartExtension
         /// <summary>
         ///     获取加载时登记的主题无关纹理路径；未启用主题解析时返回空值。
         /// </summary>
-        public string? ThemeTexturePath => 
+        public string? ThemeTexturePath =>
             ThemeTexturePaths.GetValueOrDefault((nint)part.UldAsset);
 
         /// <summary>
         ///     清除当前纹理资产的主题路径登记，应在资产释放前调用。
         /// </summary>
-        public void ClearThemeBinding() => 
+        public void ClearThemeBinding() =>
             ThemeTexturePaths.Remove((nint)part.UldAsset);
 
         /// <summary>
         ///     获取当前部件的纹理是否已加载并可用。
         /// </summary>
-        public bool IsTextureReady => 
+        public bool IsTextureReady =>
             part.UldAsset is not null && part.UldAsset->AtkTexture.IsTextureReady();
 
         /// <summary>
         ///     获取已加载纹理的实际尺寸；纹理未就绪时返回零向量。
         /// </summary>
-        public Vector2 LoadedTextureSize => 
+        public Vector2 LoadedTextureSize =>
             part.GetActualTextureSize();
 
         /// <summary>
         ///     获取已加载资源纹理的路径；没有资源纹理时返回空字符串。
         /// </summary>
-        public string LoadedPath => 
+        public string LoadedPath =>
             part.GetLoadedPath();
 
         /// <summary>
@@ -113,6 +115,49 @@ public static unsafe class AtkUldPartExtension
         {
             ThemeTexturePaths.Remove((nint)part.UldAsset);
             part.UldAsset->AtkTexture.LoadIconTexture(iconID, GetIconSubFolder(iconID));
+        }
+
+        /// <summary>
+        ///     按界面布局文件中的部件列表 ID 与部件索引加载纹理。
+        /// </summary>
+        /// <param name="uldPath">界面布局文件路径。</param>
+        /// <param name="partListID">布局文件内声明的部件列表 ID。</param>
+        /// <param name="partID">部件在部件列表中的索引。</param>
+        /// <param name="resolveTheme">是否解析当前界面主题并登记原始路径。</param>
+        /// <returns>成功加载纹理时为 true。</returns>
+        public bool TryLoadFromULD
+        (
+            string uldPath,
+            uint   partListID,
+            uint   partID,
+            bool   resolveTheme = true
+        )
+        {
+            if (!ULDPartResolver.TryGetPart(uldPath, partListID, partID, out var partInfo) ||
+                partInfo.TexturePath.Length is 0)
+                return false;
+
+            part.ApplyULDPart(partInfo, resolveTheme);
+            return true;
+        }
+
+        /// <summary>
+        ///     将解析得到的部件信息应用到当前部件，同时设置纹理坐标、尺寸与纹理。
+        /// </summary>
+        /// <param name="partInfo">需要应用的部件信息。</param>
+        /// <param name="resolveTheme">是否解析当前界面主题并登记原始路径。</param>
+        public void ApplyULDPart
+        (
+            ULDPartInfo partInfo,
+            bool        resolveTheme = true
+        )
+        {
+            part.U      = partInfo.U;
+            part.V      = partInfo.V;
+            part.Width  = partInfo.Width;
+            part.Height = partInfo.Height;
+
+            part.LoadTexture(partInfo.TexturePath, resolveTheme && partInfo.SupportsTheme);
         }
 
         /// <summary>
