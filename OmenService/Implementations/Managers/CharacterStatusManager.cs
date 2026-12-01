@@ -38,7 +38,7 @@ public unsafe class CharacterStatusManager : OmenServiceBase<CharacterStatusMana
 
     #region 内部 Hook
 
-    private static readonly CompSig OnGainStatusSig = new("48 8B C4 55 57 41 54 41 56");
+    private static readonly CompSig OnGainStatusSig = new("48 8B C4 55 57 41 54 41 56 48 8D 68");
 
     private delegate void OnGainStatusDelegate
     (
