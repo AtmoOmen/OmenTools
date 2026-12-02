@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using OmenTools.Dalamud;
 using OmenTools.Interop.Game.Models;
 
 namespace OmenTools.Info.Game.Packets;
@@ -11,10 +12,11 @@ internal static class PacketOpcodeReader
 
         foreach (var (signature, offset) in signatures)
         {
-            if (scanner.TryScanText(signature.Get(), out var address))
+            if (scanner.TryScanText(signature.Signature, out var address))
                 return Marshal.ReadInt32(address, offset);
         }
 
-        throw new InvalidOperationException($"无法定位数据包操作码: {name}。");
+        DLog.Error($"无法定位“{name}”数据包操作码。");
+        return -1;
     }
 }

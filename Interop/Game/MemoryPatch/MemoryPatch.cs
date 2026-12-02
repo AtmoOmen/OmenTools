@@ -1,29 +1,64 @@
 using System.Globalization;
 using Dalamud;
-using OmenTools.Dalamud;
+using OmenTools.Interop.Game.Models;
 
 namespace OmenTools.Interop.Game;
 
+/// <summary>
+///     内存补丁, 用于在指定地址处写入或还原原始字节。
+/// </summary>
 public class MemoryPatch : IDisposable
 {
-    public nint   Address   { get; }
-    public string Signature { get; } = null!;
-    public byte[] NewBytes  { get; } = null!;
-    public byte[] OldBytes  { get; } = null!;
-    public bool   IsEnabled { get; private set; }
+    /// <summary>
+    ///     补丁的目标地址。
+    /// </summary>
+    public nint Address { get; }
 
+    /// <summary>
+    ///     创建补丁时使用的复合签名, 直接以地址创建时为 <see langword="null"/>。
+    /// </summary>
+    public CompSig? Signature { get; }
+
+    /// <summary>
+    ///     补丁写入的字节。
+    /// </summary>
+    public byte[] NewBytes { get; } = null!;
+
+    /// <summary>
+    ///     补丁覆盖前的原始字节。
+    /// </summary>
+    public byte[] OldBytes { get; } = null!;
+
+    /// <summary>
+    ///     补丁当前是否已启用。
+    /// </summary>
+    public bool IsEnabled { get; private set; }
+
+    /// <summary>
+    ///     补丁的目标地址是否有效。
+    /// </summary>
     public bool IsValid => Address != nint.Zero;
 
+    /// <summary>
+    ///     以目标地址创建内存补丁。
+    /// </summary>
+    /// <param name="address">补丁的目标地址。</param>
+    /// <param name="bytes">补丁字节, 其中 <see langword="null"/> 表示保留原值。</param>
     public MemoryPatch
     (
-        nint                       address,
-        IReadOnlyCollection<byte?> bytes
+        nint                address,
+        ReadOnlySpan<byte?> bytes
     )
     {
-        if (address == nint.Zero) return;
+        if (address == nint.Zero)
+            return;
 
-        var (trimmedBytes, skip) = TrimBytes(bytes);
-        Address                  = address + skip;
+        var trimmedBytes = TrimBytes(bytes, out var skip);
+
+        if (trimmedBytes.Length == 0)
+            return;
+
+        Address = address + skip;
         SafeMemory.ReadBytes(Address, trimmedBytes.Length, out var oldBytes);
         OldBytes = oldBytes;
         NewBytes = MergeBytes(trimmedBytes, OldBytes);
@@ -31,6 +66,11 @@ public class MemoryPatch : IDisposable
         DService.Instance().RegMemoryPatch(this);
     }
 
+    /// <summary>
+    ///     以目标地址创建内存补丁。
+    /// </summary>
+    /// <param name="address">补丁的目标地址。</param>
+    /// <param name="bytesString">补丁字节字符串, 其中 `??` 或 `**` 表示保留原值。</param>
     public MemoryPatch
     (
         nint   address,
@@ -40,42 +80,61 @@ public class MemoryPatch : IDisposable
     {
     }
 
-    public MemoryPatch
+    internal MemoryPatch
     (
-        string                     sig,
-        IReadOnlyCollection<byte?> bytes,
-        nint                       offset = 0
+        CompSig             signature,
+        ReadOnlySpan<byte?> bytes,
+        nint                offset = 0
     ) :
-        this(Scan(sig) + offset, bytes) =>
-        Signature = sig;
+        this(ResolveAddress(signature, offset), bytes) =>
+        Signature = signature;
 
-    public MemoryPatch
+    internal MemoryPatch
     (
-        string sig,
-        string bytesString,
-        nint   offset = 0
+        CompSig signature,
+        string  bytesString,
+        nint    offset = 0
     ) :
-        this(sig, ParseByteString(bytesString), offset)
+        this(signature, ParseByteString(bytesString), offset)
     {
     }
 
+    /// <summary>
+    ///     启用补丁。
+    /// </summary>
     public void Enable()
     {
-        if (IsEnabled || !IsValid) return;
+        if (IsEnabled ||
+            !IsValid)
+            return;
+
         SafeMemory.WriteBytes(Address, NewBytes);
         IsEnabled = true;
     }
 
+    /// <summary>
+    ///     停用补丁并还原原始字节。
+    /// </summary>
     public void Disable()
     {
-        if (!IsEnabled || !IsValid) return;
+        if (!IsEnabled ||
+            !IsValid)
+            return;
+
         SafeMemory.WriteBytes(Address, OldBytes);
         IsEnabled = false;
     }
 
+    /// <summary>
+    ///     切换补丁的启用状态。
+    /// </summary>
     public void Toggle() =>
         Set(!IsEnabled);
 
+    /// <summary>
+    ///     设置补丁的启用状态。
+    /// </summary>
+    /// <param name="enable">是否启用。</param>
     public void Set
     (
         bool enable
@@ -84,6 +143,9 @@ public class MemoryPatch : IDisposable
              (Action)Enable :
              Disable)();
 
+    /// <summary>
+    ///     停用补丁并从服务中注销。
+    /// </summary>
     public virtual void Dispose()
     {
         Disable();
@@ -93,16 +155,17 @@ public class MemoryPatch : IDisposable
 
     #region 私有
 
-    private static nint Scan
+    private static nint ResolveAddress
     (
-        string sig
+        CompSig signature,
+        nint    offset
     )
     {
-        if (ISigScanner.Instance().TryScanModule(sig, out var address))
-            return address;
+        var address = signature.ScanText();
 
-        DLog.Warning($"未能为 MemoryPatch 搜寻到签名“{sig}”。");
-        return nint.Zero;
+        return address == nint.Zero ?
+                   nint.Zero :
+                   address + offset;
     }
 
     private static byte?[] ParseByteString
@@ -119,21 +182,34 @@ public class MemoryPatch : IDisposable
                       )
     ];
 
-    private static (byte?[] TrimmedBytes, int Skip) TrimBytes
+    private static ReadOnlySpan<byte?> TrimBytes
     (
-        IReadOnlyCollection<byte?> bytes
+        ReadOnlySpan<byte?> bytes,
+        out int             skip
     )
     {
-        var trimmedBytes = bytes.SkipWhile(b => !b.HasValue).ToArray();
-        return (trimmedBytes, bytes.Count - trimmedBytes.Length);
+        skip = 0;
+
+        while (skip < bytes.Length &&
+               !bytes[skip].HasValue)
+            skip++;
+
+        return bytes[skip..];
     }
 
     private static byte[] MergeBytes
     (
-        byte?[] newBytes,
-        byte[]  oldBytes
-    ) =>
-        newBytes.Select((b, i) => b ?? oldBytes[i]).ToArray();
+        ReadOnlySpan<byte?> newBytes,
+        byte[]              oldBytes
+    )
+    {
+        var mergedBytes = new byte[newBytes.Length];
+
+        for (var i = 0; i < newBytes.Length; i++)
+            mergedBytes[i] = newBytes[i] ?? oldBytes[i];
+
+        return mergedBytes;
+    }
 
     #endregion
 }
