@@ -1,11 +1,15 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Net.Http;
-using AngleSharp.Html.Parser;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace OmenTools.Utils;
 
-public sealed class LodestoneSearcher(HttpClient client, CancellationToken cancellationToken)
+public sealed partial class LodestoneSearcher
+(
+    HttpClient        client,
+    CancellationToken cancellationToken
+)
 {
     private ImmutableDictionary<(string Name, string World), (Task<string?> Task, DateTimeOffset Expires)> queries =
         ImmutableDictionary<(string, string), (Task<string?>, DateTimeOffset)>.Empty;
@@ -16,7 +20,7 @@ public sealed class LodestoneSearcher(HttpClient client, CancellationToken cance
         ArgumentException.ThrowIfNullOrWhiteSpace(world);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var key = (name.ToUpperInvariant(), world.ToUpperInvariant());
+        var key        = (name.ToUpperInvariant(), world.ToUpperInvariant());
         var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         while (true)
@@ -54,9 +58,9 @@ public sealed class LodestoneSearcher(HttpClient client, CancellationToken cance
                 ImmutableInterlocked.Update
                 (
                     ref queries,
-                    current => current.TryGetValue(key, out var entry) && ReferenceEquals(entry.Task, completion.Task)
-                                   ? current.Remove(key)
-                                   : current
+                    current => current.TryGetValue(key, out var entry) && ReferenceEquals(entry.Task, completion.Task) ?
+                                   current.Remove(key) :
+                                   current
                 );
         }
 
@@ -67,34 +71,93 @@ public sealed class LodestoneSearcher(HttpClient client, CancellationToken cance
     {
         var searchURL = $"https://na.finalfantasyxiv.com/lodestone/character/?q={Uri.EscapeDataString(name)}&worldname={Uri.EscapeDataString(world)}";
 
-        for (var page = 1; ; page++)
+        for (var page = 1;; page++)
         {
             var html = await client.GetStringAsync($"{searchURL}&page={page}", cancellationToken).ConfigureAwait(false);
-            using var document = await new HtmlParser().ParseDocumentAsync(html, cancellationToken).ConfigureAwait(false);
 
-            if (document.QuerySelector(".parts__total") == null)
+            if (!PartsTotalPattern().IsMatch(html))
                 throw new InvalidDataException("Lodestone returned an unexpected character search page.");
 
-            foreach (var entry in document.QuerySelectorAll(".entry > a.entry__link"))
+            foreach (Match anchor in AnchorPattern().Matches(html))
             {
-                var characterName = entry.QuerySelector(".entry__name")?.TextContent.Trim();
-                var characterWorld = entry.QuerySelector(".entry__world")?.TextContent.Split('[')[0].Trim();
-                if (!string.Equals(characterName, name, StringComparison.OrdinalIgnoreCase) ||
+                var attributes = anchor.Groups["attrs"].Value;
+
+                if (!HasClass(attributes, "entry__link"))
+                    continue;
+
+                var body       = anchor.Groups["body"].Value;
+                var nameMatch  = NamePattern().Match(body);
+                var worldMatch = WorldPattern().Match(body);
+
+                if (!nameMatch.Success || !worldMatch.Success)
+                    continue;
+
+                var characterName  = CleanText(nameMatch.Groups["value"].Value);
+                var characterWorld = CleanText(worldMatch.Groups["value"].Value).Split('[')[0].Trim();
+
+                if (!string.Equals(characterName,  name,  StringComparison.OrdinalIgnoreCase) ||
                     !string.Equals(characterWorld, world, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                var path = entry.GetAttribute("href")?.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (path is not ["lodestone", "character", var id] ||
-                    !uint.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var numericID) || numericID == 0)
+                var path = HrefPattern().Match(attributes).Groups["value"].Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+                if (path is not ["lodestone", "character", var id]                                         ||
+                    !uint.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var numericID) ||
+                    numericID == 0)
                     throw new InvalidDataException("Lodestone returned an invalid character ID.");
 
                 return id;
             }
 
-            if (document.QuerySelector("a.btn__pager__next:not(.btn__pager__no)") == null)
+            if (!HasNextPage(html))
                 return null;
 
             await Task.Delay(1000, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private static bool HasNextPage(string html)
+    {
+        foreach (Match anchor in AnchorPattern().Matches(html))
+        {
+            var attributes = anchor.Groups["attrs"].Value;
+
+            if (HasClass(attributes, "btn__pager__next") && !HasClass(attributes, "btn__pager__no"))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string CleanText(string html) =>
+        WebUtility.HtmlDecode(HtmlTagPattern().Replace(html, string.Empty)).Trim();
+
+    private static bool HasClass(string attributes, string className)
+    {
+        var match = ClassPattern().Match(attributes);
+
+        return match.Success &&
+               match.Groups["value"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains(className);
+    }
+
+    [GeneratedRegex("""<a\b(?<attrs>[^>]*)>(?<body>[\s\S]*?)</a>""")]
+    private static partial Regex AnchorPattern();
+
+    [GeneratedRegex("""<p class="entry__name">(?<value>[\s\S]*?)</p>""")]
+    private static partial Regex NamePattern();
+
+    [GeneratedRegex("""<p class="entry__world">(?<value>[\s\S]*?)</p>""")]
+    private static partial Regex WorldPattern();
+
+    [GeneratedRegex("""\bhref\s*=\s*"(?<value>[^"]*)""")]
+    private static partial Regex HrefPattern();
+
+    [GeneratedRegex("""\bclass\s*=\s*"(?<value>[^"]*)""")]
+    private static partial Regex ClassPattern();
+
+    [GeneratedRegex("""\bclass\s*=\s*"[^"]*\bparts__total(?![\w-])""")]
+    private static partial Regex PartsTotalPattern();
+
+    [GeneratedRegex("<[^>]*>")]
+    private static partial Regex HtmlTagPattern();
 }
