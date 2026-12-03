@@ -15,7 +15,8 @@ public sealed unsafe class AgentLobbyEvent : AgentEventBase
 
     public static bool SelectCharacter(Predicate<CharaSelectCharacterEntry> condition)
     {
-        if (condition == null) return false;
+        if (condition == null) 
+            return false;
 
         var agent = AgentLobby.Instance();
         if (agent == null) return false;
@@ -46,17 +47,20 @@ public sealed unsafe class AgentLobbyEvent : AgentEventBase
     public static bool SelectWorldByName(string name)
     {
         name = name.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(name)) return false;
+        if (string.IsNullOrEmpty(name))
+            return false;
 
         var stringArray = AtkStage.Instance()->GetStringArrayData(StringArrayType.CharaSelect)->StringArray;
 
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < 60; i++)
         {
             var worldNamePtr = stringArray[i];
-            if (!worldNamePtr.HasValue || worldNamePtr.Value == null) continue;
+            if (!worldNamePtr.HasValue || worldNamePtr.Value == null) 
+                continue;
 
             var worldName = worldNamePtr.ToString().Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(worldName)) continue;
+            if (string.IsNullOrEmpty(worldName))
+                continue;
 
             if (worldName.Contains(name))
             {
