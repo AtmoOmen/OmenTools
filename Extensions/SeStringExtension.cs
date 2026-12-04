@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
@@ -154,56 +153,6 @@ public static class SeStringExtension
         }
     }
 
-    // 只是复制
-    extension
-    (
-        RentedSeStringBuilder b
-    )
-    {
-        public LSeStringBuilder AppendDalamudSeString
-        (
-            DSeString value
-        ) =>
-            b.Append(new ReadOnlySeString(value.Encode()));
-
-        public LSeStringBuilder AppendDalamudSeString
-        (
-            DSeStringBuilder value
-        ) =>
-            b.Append(value.Build().Encode());
-
-        public LSeStringBuilder AppendDalamudSeString
-        (
-            Payload value
-        ) =>
-            b.Append(new ReadOnlySeString(new DSeString(value).Encode()));
-
-        public LSeStringBuilder AppendRentedSeStringBuilder
-        (
-            RentedSeStringBuilder value
-        ) =>
-            b.Append(value.Builder.ToReadOnlySeString());
-
-        public LSeStringBuilder AppendIcon
-        (
-            BitmapFontIcon icon
-        ) =>
-            b.AppendIcon((uint)icon);
-
-        public LSeStringBuilder AppendIcon
-        (
-            SeIconChar icon
-        ) =>
-            b.Append(icon.ToIconString());
-
-        public LSeStringBuilder AppendFormattable
-        (
-            IFormattable    value,
-            IFormatProvider provider
-        ) =>
-            b.Append(value.ToString(null, provider) ?? string.Empty);
-    }
-
     extension
     (
         LSeStringBuilder b
@@ -219,13 +168,13 @@ public static class SeStringExtension
         (
             DSeStringBuilder value
         ) =>
-            b.Append(value.Build().Encode());
+            b.AppendDalamudSeString(value.Build());
 
         public LSeStringBuilder AppendDalamudSeString
         (
             Payload value
         ) =>
-            b.Append(new ReadOnlySeString(new DSeString(value).Encode()));
+            b.AppendDalamudSeString(new DSeString(value));
 
         public LSeStringBuilder AppendRentedSeStringBuilder
         (
@@ -251,24 +200,6 @@ public static class SeStringExtension
             IFormatProvider provider
         ) =>
             b.Append(value.ToString(null, provider) ?? string.Empty);
-    }
-
-    // TODO: API 16 移除
-    extension
-    (
-        DSeStringBuilder b
-    )
-    {
-        public DSeStringBuilder AddRange
-        (
-            IEnumerable<Payload> payloads
-        )
-        {
-            foreach (var x in payloads)
-                b = b.Add(x);
-
-            return b;
-        }
     }
 
     extension
@@ -367,7 +298,7 @@ public static class SeStringExtension
                 if (!LuminaGetter.TryGetRow<World>(worldID, out var worldRow))
                     throw new InvalidDataException("无效的 World。");
 
-                builder.AppendIcon((uint)BitmapFontIcon.CrossWorld)
+                builder.AppendIcon(BitmapFontIcon.CrossWorld)
                        .Append(worldRow.Name);
             }
 
@@ -569,7 +500,6 @@ public static class SeStringExtension
         string input
     )
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public string SanitizeSEIcon() => input.AsSpan().SanitizeSEIcon();
     }
 
@@ -578,7 +508,6 @@ public static class SeStringExtension
         ReadOnlySpan<char> input
     )
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public string SanitizeSEIcon()
         {
             if (input.IsEmpty) return string.Empty;
@@ -602,7 +531,6 @@ public static class SeStringExtension
         char c
     )
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool IsSEIcon
         (
             int     start,
