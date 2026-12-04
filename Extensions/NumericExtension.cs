@@ -70,8 +70,9 @@ public static class NumericExtension
             ushort? unitColor  = null
         )
         {
-            if (!IsValidFormatLanguage(GameState.ClientLanguage) || T.IsZero(number))
-                return new ReadOnlySeString(number.ToString());
+            if (!IsValidFormatLanguage(GameState.ClientLanguage) ||
+                T.IsZero(number))
+                return number.ToString();
 
             var    strZhao = "兆";
             string strYi   = "亿", strWan = "万", strZero = "零";
