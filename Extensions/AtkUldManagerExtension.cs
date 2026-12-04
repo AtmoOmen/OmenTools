@@ -60,6 +60,75 @@ public static unsafe class AtkUldManagerExtension
         }
 
         /// <summary>
+        ///     将一批节点一次性加入对象列表，忽略空指针与已登记的节点，不主动刷新绘制列表。
+        /// </summary>
+        /// <param name="nodesToAdd">待加入的节点指针集合。</param>
+        /// <returns>实际新增的节点数量。</returns>
+        public int AddNodesToObjectList
+        (
+            ReadOnlySpan<nint> nodesToAdd
+        )
+        {
+            if (!manager.HasObjectList)
+                return 0;
+            if (nodesToAdd.IsEmpty)
+                return 0;
+
+            var objects  = manager.Objects;
+            var nodeList = objects->NodeList;
+            var oldSize  = objects->NodeCount;
+
+            var pending = new List<nint>(nodesToAdd.Length);
+
+            foreach (var node in nodesToAdd)
+            {
+                if (node is 0)
+                    continue;
+
+                var isKnown = false;
+
+                for (var index = 0; index < oldSize; index++)
+                {
+                    if ((nint)nodeList[index] != node)
+                        continue;
+
+                    isKnown = true;
+                    break;
+                }
+
+                if (isKnown)
+                    continue;
+
+                foreach (var existNode in pending)
+                {
+                    if (existNode != node)
+                        continue;
+
+                    isKnown = true;
+                    break;
+                }
+
+                if (isKnown)
+                    continue;
+
+                pending.Add(node);
+            }
+
+            if (pending.Count is 0)
+                return 0;
+
+            var newBuffer = (AtkResNode**)IMemorySpace.GetUISpace()->Reallocate<nint>(nodeList, oldSize + pending.Count);
+
+            for (var index = 0; index < pending.Count; index++)
+                newBuffer[oldSize + index] = (AtkResNode*)pending[index];
+
+            objects->NodeList  = newBuffer;
+            objects->NodeCount = oldSize + pending.Count;
+
+            return pending.Count;
+        }
+
+        /// <summary>
         ///     从对象列表移除单个节点并保持其余节点顺序，不主动刷新绘制列表。
         /// </summary>
         public void RemoveNodeFromObjectList
@@ -72,33 +141,71 @@ public static unsafe class AtkUldManagerExtension
             if (node is null)
                 return;
 
-            var oldSize = manager.Objects->NodeCount;
+            var objects  = manager.Objects;
+            var nodeList = objects->NodeList;
+            var oldSize  = objects->NodeCount;
+
             if (oldSize is 0)
                 return;
 
-            var nodeList    = manager.Objects->NodeList;
-            var removeIndex = -1;
+            for (var removeIndex = 0; removeIndex < oldSize; removeIndex++)
+            {
+                if (nodeList[removeIndex] != node)
+                    continue;
 
-            for (var index = 0; index < oldSize; index++)
-                if (nodeList[index] == node)
-                {
-                    removeIndex = index;
-                    break;
-                }
+                for (var moveIndex = removeIndex; moveIndex < oldSize - 1; moveIndex++)
+                    nodeList[moveIndex] = nodeList[moveIndex + 1];
 
-            if (removeIndex < 0)
+                nodeList[oldSize - 1] = null;
+                objects->NodeCount    = oldSize - 1;
+
                 return;
+            }
+        }
 
-            var newSize = oldSize - 1;
-            for (var index = removeIndex; index < newSize; index++)
-                nodeList[index] = nodeList[index + 1];
+        /// <summary>
+        ///     从对象列表中一次性移除一批节点，保持其余节点相对顺序，不主动刷新绘制列表。
+        /// </summary>
+        /// <param name="nodesToRemove">待移除的节点指针集合。</param>
+        /// <returns>实际移除的节点数量。</returns>
+        public int RemoveNodesFromObjectList
+        (
+            IReadOnlySet<nint> nodesToRemove
+        )
+        {
+            if (!manager.HasObjectList)
+                return 0;
+            if (nodesToRemove.Count is 0)
+                return 0;
 
-            var newBuffer = (AtkResNode**)IMemorySpace.GetUISpace()->Reallocate<nint>(nodeList, Math.Max(newSize, 1));
-            if (newSize is 0)
-                newBuffer[0] = null;
+            var objects  = manager.Objects;
+            var nodeList = objects->NodeList;
+            var oldSize  = objects->NodeCount;
 
-            manager.Objects->NodeList  = newBuffer;
-            manager.Objects->NodeCount = newSize;
+            if (oldSize is 0)
+                return 0;
+
+            var newSize = 0;
+
+            for (var readIndex = 0; readIndex < oldSize; readIndex++)
+            {
+                var node = nodeList[readIndex];
+
+                if (node is not null &&
+                    nodesToRemove.Contains((nint)node))
+                    continue;
+
+                nodeList[newSize] = node;
+                newSize++;
+            }
+
+            if (newSize == oldSize)
+                return 0;
+
+            new Span<nint>((nint*)nodeList + newSize, oldSize - newSize).Clear();
+            objects->NodeCount = newSize;
+
+            return oldSize - newSize;
         }
 
         /// <summary>
