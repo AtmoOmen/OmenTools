@@ -129,20 +129,16 @@ public sealed class ItemSourceManager : OmenServiceBase<ItemSourceManager>
     private RepositoryStatus status = RepositoryStatus.Building;
     private int              buildStarted;
 
-    protected override void Init()
-    {
-        if (TryLoadSnapshot(out _))
-        {
-            status = RepositoryStatus.Ready;
-            return;
-        }
+    private readonly CancellationTokenSource lifetimeSource = new();
 
-        status = RepositoryStatus.Building;
-        EnsureBackgroundBuild();
-    }
+    protected override void Init() =>
+        _ = Task.Run(() => LoadSnapshotOrBuildAsync(lifetimeSource.Token), lifetimeSource.Token);
 
     protected override void Uninit()
     {
+        lifetimeSource.Cancel();
+        lifetimeSource.Dispose();
+
         hotCache.Dispose();
         reverseHotCache.Dispose();
 
@@ -157,57 +153,79 @@ public sealed class ItemSourceManager : OmenServiceBase<ItemSourceManager>
         }
     }
 
-    private void EnsureBackgroundBuild()
+    private async Task LoadSnapshotOrBuildAsync
+    (
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (TryLoadSnapshot(out var failureReason))
+        {
+            status = RepositoryStatus.Ready;
+            return;
+        }
+
+        DLog.Debug($"[ItemSourceRepository] 装载快照失败, 转入后台构建: {failureReason}");
+
+        await EnsureBackgroundBuildAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task EnsureBackgroundBuildAsync
+    (
+        CancellationToken cancellationToken
+    )
     {
         if (Interlocked.CompareExchange(ref buildStarted, 1, 0) != 0)
             return;
 
-        _ = Task.Run
-        (async () =>
+        try
+        {
+            status = RepositoryStatus.Building;
+
+            // 等待游戏版本就绪
+            const int VERSION_WAIT_TIMEOUT_MS  = 30_000;
+            const int VERSION_POLL_INTERVAL_MS = 500;
+
+            var versionWaitStopwatch = Stopwatch.StartNew();
+            while (string.IsNullOrEmpty(GameState.ClientVersion) &&
+                   versionWaitStopwatch.ElapsedMilliseconds < VERSION_WAIT_TIMEOUT_MS)
+                await Task.Delay(VERSION_POLL_INTERVAL_MS, cancellationToken).ConfigureAwait(false);
+
+            if (string.IsNullOrEmpty(GameState.ClientVersion))
             {
-                try
-                {
-                    status = RepositoryStatus.Building;
-
-                    // 等待游戏版本就绪
-                    const int VERSION_WAIT_TIMEOUT_MS  = 30_000;
-                    const int VERSION_POLL_INTERVAL_MS = 500;
-
-                    var versionWaitStopwatch = Stopwatch.StartNew();
-                    while (string.IsNullOrEmpty(GameState.ClientVersion) &&
-                           versionWaitStopwatch.ElapsedMilliseconds < VERSION_WAIT_TIMEOUT_MS)
-                        await Task.Delay(VERSION_POLL_INTERVAL_MS).ConfigureAwait(false);
-
-                    if (string.IsNullOrEmpty(GameState.ClientVersion))
-                    {
-                        status = RepositoryStatus.Failed;
-                        DLog.Warning("[ItemSourceRepository] 等待游戏版本超时, 放弃构建快照");
-                        return;
-                    }
-
-                    var snapshotPath = GetSnapshotPath();
-                    var items        = ItemSourceInfo.BuildAllItems();
-                    await WriteSnapshotAsync(snapshotPath, items).ConfigureAwait(false);
-
-                    if (!TryLoadSnapshot(out _))
-                        throw new InvalidOperationException("快照已写入, 但重新装载失败");
-
-                    hotCache.ClearAll(true);
-                    reverseHotCache.ClearAll(true);
-                    status = RepositoryStatus.Ready;
-                    DLog.Debug($"[ItemSourceRepository] 快照已就绪, 条目数: {itemOffsets.Count}");
-                }
-                catch (Exception ex)
-                {
-                    status = RepositoryStatus.Failed;
-                    DLog.Error("[ItemSourceRepository] 构建物品来源快照失败", ex);
-                }
-                finally
-                {
-                    Interlocked.Exchange(ref buildStarted, 0);
-                }
+                status = RepositoryStatus.Failed;
+                DLog.Warning("[ItemSourceRepository] 等待游戏版本超时, 放弃构建快照");
+                return;
             }
-        );
+
+            var snapshotPath = GetSnapshotPath();
+            var items        = ItemSourceInfo.BuildAllItems();
+            await WriteSnapshotAsync(snapshotPath, items).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!TryLoadSnapshot(out _))
+                throw new InvalidOperationException("快照已写入, 但重新装载失败");
+
+            hotCache.ClearAll(true);
+            reverseHotCache.ClearAll(true);
+            status = RepositoryStatus.Ready;
+            DLog.Debug($"[ItemSourceRepository] 快照已就绪, 条目数: {itemOffsets.Count}");
+        }
+        catch (OperationCanceledException)
+        {
+            // ignored
+        }
+        catch (Exception ex)
+        {
+            status = RepositoryStatus.Failed;
+            DLog.Error("[ItemSourceRepository] 构建物品来源快照失败", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref buildStarted, 0);
+        }
     }
 
     private bool TryLoadSnapshot

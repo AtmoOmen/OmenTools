@@ -242,11 +242,21 @@ public class FontManager
 
         Task.Run
         (
-            async () => await Task.WhenAll
-                        (
-                            RebuildUIFontsAsync(false),
-                            Task.Run(RegenerateInstalledFonts, cancelSource.Token)
-                        ),
+            async () =>
+            {
+                await RebuildUIFontsAsync(false).ConfigureAwait(false);
+
+                try
+                {
+                    await Task.Delay(FONT_SCAN_DELAY, cancelSource.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                RegenerateInstalledFonts();
+            },
             cancelSource.Token
         ).ConfigureAwait(false);
     }
@@ -753,6 +763,8 @@ public class FontManager
     #region 常量
 
     private static readonly float[] PREBUILD_FONT_SCALES = [0.6f, 0.8f, 0.9f, 1.0f, 1.2f, 1.4f, 1.6f];
+
+    private static readonly TimeSpan FONT_SCAN_DELAY = TimeSpan.FromSeconds(3);
 
     private const float DEFAULT_FONT_SIZE = 16f;
 

@@ -11,6 +11,7 @@ using OmenTools.Dalamud.Services.Game.Object;
 using OmenTools.Dalamud.Services.Game.UI;
 using OmenTools.Info.Lumina;
 using OmenTools.Interop.Game;
+using OmenTools.Interop.Game.Models;
 using OmenTools.OmenService.Abstractions;
 using OmenTools.Threading;
 using OmenTools.Threading.TaskHelper;
@@ -65,6 +66,8 @@ public sealed class DService
 
 
             instance.InitializeServices(disabledServices);
+
+            instance.PreloadServiceResources(cancellationToken);
 
             await FrameworkWorkScheduler.RunAsync(instance.ServiceOrder, static service => service.PublicInit(), cancellationToken).ConfigureAwait(false);
 
@@ -134,9 +137,11 @@ public sealed class DService
             Sheets.Worlds.Clear();
 
             LGBAssets.ZoneLineExitRanges.Clear();
-            
+
             AtkUldPartExtension.FileExistsCache.Clear();
             AtkUldPartExtension.ThemeTexturePaths.Clear();
+
+            CompSig.ClearCache();
         }
         catch (Exception ex)
         {
@@ -268,6 +273,20 @@ public sealed class DService
         OmenServices.TryAdd(serviceType, service);
 
         return service;
+    }
+
+    private void PreloadServiceResources
+    (
+        CancellationToken cancellationToken
+    )
+    {
+        foreach (var service in ServiceOrder)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            CompSig.PreResolveType(service.GetType());
+            service.PreloadConfigText();
+        }
     }
 
     private void ResetServiceState()

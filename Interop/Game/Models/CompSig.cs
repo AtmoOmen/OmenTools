@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using Dalamud.Hooking;
@@ -10,7 +12,12 @@ namespace OmenTools.Interop.Game.Models;
 /// </summary>
 public record CompSig
 {
+    private static readonly ConcurrentDictionary<string, nint> TextAddressCache = new(StringComparer.Ordinal);
+
+    private static readonly ConcurrentDictionary<(string Signature, int Offset), nint> StaticAddressCache = new();
+
     private readonly string[] signatures;
+    private readonly Lock     resolveLock = new();
 
     private string resolvedSignature = null!;
     private nint   scannedTextAddress;
@@ -23,7 +30,7 @@ public record CompSig
     {
         get
         {
-            if (hasResolvedText)
+            if (Volatile.Read(ref hasResolvedText))
                 return resolvedSignature;
 
             if (signatures.Length == 1)
@@ -91,10 +98,18 @@ public record CompSig
         int offset = 0
     )
     {
-        if (ISigScanner.Instance().TryGetStaticAddressFromSig(Signature, out var address, offset))
-            return address;
+        var signature = Signature;
 
-        DLog.Error($"尝试为签名“{Signature}” GetStaticAddress 时失败。");
+        if (StaticAddressCache.TryGetValue((signature, offset), out var cachedAddress))
+            return cachedAddress;
+
+        if (ISigScanner.Instance().TryGetStaticAddressFromSig(signature, out var address, offset))
+        {
+            StaticAddressCache[(signature, offset)] = address;
+            return address;
+        }
+
+        DLog.Error($"尝试为签名“{signature}” GetStaticAddress 时失败。");
         return nint.Zero;
     }
 
@@ -129,7 +144,12 @@ public record CompSig
         T detour
     ) where T : Delegate
     {
-        var hook = IGameInteropProvider.Instance().HookFromSignature(Signature, detour);
+        var address = ScanText();
+
+        if (address == nint.Zero)
+            throw new KeyNotFoundException($"无法解析签名: {Signature}");
+
+        var hook = IGameInteropProvider.Instance().HookFromAddress(address, detour);
         DService.Instance().RegHook(hook, AssemblyLoadContext.GetLoadContext(typeof(T).Assembly));
         return hook;
     }
@@ -192,25 +212,101 @@ public record CompSig
     ) where T : unmanaged =>
         new(this, bytesString, scanOffset, pointerOffset);
 
+    /// <summary>
+    ///     在不依赖游戏主线程的环境下预先解析当前签名。
+    /// </summary>
+    public void PreResolve() =>
+        ResolveText();
+
+    /// <summary>
+    ///     预先解析指定类型及其基类中声明的全部静态复合签名。
+    /// </summary>
+    /// <param name="type">要预先解析的类型。</param>
+    public static void PreResolveType
+    (
+        Type type
+    )
+    {
+        for (var current = type; current != null && current != typeof(object); current = current.BaseType)
+        {
+            FieldInfo[] fields;
+
+            try
+            {
+                fields = current.GetFields(PRERESOLVE_FIELD_FLAGS);
+            }
+            catch (Exception ex)
+            {
+                DLog.Debug($"[CompSig] 读取类型 {current.FullName} 的字段信息失败, 跳过签名预解析。{ex.Message}");
+                continue;
+            }
+
+            foreach (var field in fields)
+            {
+                if (field.FieldType != typeof(CompSig))
+                    continue;
+
+                try
+                {
+                    (field.GetValue(null) as CompSig)?.PreResolve();
+                }
+                catch (Exception ex)
+                {
+                    DLog.Debug($"[CompSig] 预解析 {current.FullName}.{field.Name} 时发生错误。{ex.Message}");
+                }
+            }
+        }
+    }
+
+    internal static void ClearCache()
+    {
+        TextAddressCache.Clear();
+        StaticAddressCache.Clear();
+    }
+
     private void ResolveText()
     {
-        if (hasResolvedText)
+        if (Volatile.Read(ref hasResolvedText))
             return;
 
-        hasResolvedText = true;
-
-        var scanner = ISigScanner.Instance();
-
-        foreach (var signature in signatures)
+        lock (resolveLock)
         {
-            if (!scanner.TryScanText(signature, out var address))
-                continue;
+            if (hasResolvedText)
+                return;
 
-            resolvedSignature  = signature;
-            scannedTextAddress = address;
-            return;
+            var scanner = ISigScanner.Instance();
+
+            foreach (var signature in signatures)
+            {
+                if (TextAddressCache.TryGetValue(signature, out var cachedAddress))
+                {
+                    resolvedSignature  = signature;
+                    scannedTextAddress = cachedAddress;
+                    Volatile.Write(ref hasResolvedText, true);
+                    return;
+                }
+
+                if (!scanner.TryScanText(signature, out var address))
+                    continue;
+
+                TextAddressCache[signature] = address;
+                resolvedSignature           = signature;
+                scannedTextAddress          = address;
+                Volatile.Write(ref hasResolvedText, true);
+                return;
+            }
+
+            resolvedSignature = signatures[0];
+            Volatile.Write(ref hasResolvedText, true);
         }
-
-        resolvedSignature = signatures[0];
     }
+
+    #region 常量
+
+    private const BindingFlags PRERESOLVE_FIELD_FLAGS = BindingFlags.Static    |
+                                                        BindingFlags.Public    |
+                                                        BindingFlags.NonPublic |
+                                                        BindingFlags.DeclaredOnly;
+
+    #endregion
 }

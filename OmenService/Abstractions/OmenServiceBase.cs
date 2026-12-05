@@ -26,6 +26,9 @@ public abstract class OmenServiceBase
         }
     }
 
+    private string? preloadedConfigText;
+    private bool    hasPreloadedConfig;
+
     internal void PublicInit()
     {
         if (IsDisposed || IsInitialized)
@@ -81,12 +84,39 @@ public abstract class OmenServiceBase
 
     #region 配置
 
+    /// <summary>
+    ///     在后台线程预先读取配置文件文本, 避免在游戏主线程上执行磁盘读取。
+    /// </summary>
+    internal void PreloadConfigText()
+    {
+        try
+        {
+            var path = ConfigFilePath;
+
+            if (!File.Exists(path))
+                return;
+
+            preloadedConfigText = File.ReadAllText(path);
+            hasPreloadedConfig  = true;
+        }
+        catch (Exception ex)
+        {
+            DLog.Debug($"预读取 OmenService 配置失败: {GetType().Name}, {ex.Message}");
+        }
+    }
+
     internal T? LoadConfig<T>() where T : OmenServiceConfig
     {
         try
         {
-            if (!File.Exists(ConfigFilePath)) return null;
-            var jsonString = File.ReadAllText(ConfigFilePath);
+            var jsonString = ConsumePreloadedConfigText();
+
+            if (jsonString == null)
+            {
+                if (!File.Exists(ConfigFilePath)) return null;
+                jsonString = File.ReadAllText(ConfigFilePath);
+            }
+
             return JsonConvert.DeserializeObject<T>(jsonString, JsonSerializerSettings.GetShared());
         }
         catch (Exception ex)
@@ -94,6 +124,18 @@ public abstract class OmenServiceBase
             DLog.Error($"加载 OmenService 配置失败: {GetType().Name}", ex);
             return null;
         }
+    }
+
+    private string? ConsumePreloadedConfigText()
+    {
+        if (!hasPreloadedConfig)
+            return null;
+
+        hasPreloadedConfig = false;
+        var jsonString = preloadedConfigText;
+        preloadedConfigText = null;
+
+        return jsonString;
     }
 
     internal void SaveConfig<T>(T config) where T : OmenServiceConfig

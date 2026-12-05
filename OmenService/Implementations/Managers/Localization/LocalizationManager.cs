@@ -321,30 +321,42 @@ public sealed class LocalizationManager : OmenServiceBase<LocalizationManager>
         previous?.Cancel();
         previous?.Dispose();
 
-        IFramework.Instance().RunOnTick
+        var token    = cancelSource.Token;
+        var debounce = state.Options.ReloadDebounce;
+
+        _ = Task.Run
         (
-            () =>
+            async () =>
             {
-                if (cancelSource.IsCancellationRequested)
-                    return;
-
-                var currentState = Volatile.Read(ref configuredState);
-                if (!currentState.IsConfigured || currentState.Options == null)
-                    return;
-
-                DLog.Debug($"[{currentState.Options.LoggerTag}] 本地化资源 {e.ResourceName} ({e.ChangeType}) 发生变动，开始重载当前语言");
+                var loggerTag = state.Options.LoggerTag;
 
                 try
                 {
+                    if (debounce > TimeSpan.Zero)
+                        await Task.Delay(debounce, token).ConfigureAwait(false);
+
+                    token.ThrowIfCancellationRequested();
+
+                    var currentState = Volatile.Read(ref configuredState);
+                    if (!currentState.IsConfigured || currentState.Options == null)
+                        return;
+
+                    loggerTag = currentState.Options.LoggerTag;
+
+                    DLog.Debug($"[{loggerTag}] 本地化资源 {e.ResourceName} ({e.ChangeType}) 发生变动，开始重载当前语言。");
+
                     LoadLanguage(CurrentLanguage);
+                }
+                catch (OperationCanceledException)
+                {
+                    // ignored
                 }
                 catch (Exception ex)
                 {
-                    DLog.Error($"[{currentState.Options.LoggerTag}] 重载当前语言失败", ex);
+                    DLog.Error($"[{loggerTag}] 重载当前语言失败", ex);
                 }
             },
-            state.Options.ReloadDebounce,
-            cancellationToken: cancelSource.Token
+            token
         );
     }
 

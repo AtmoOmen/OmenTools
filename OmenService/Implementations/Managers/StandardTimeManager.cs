@@ -24,7 +24,9 @@ public partial class StandardTimeManager : OmenServiceBase<StandardTimeManager>
 
     public DateTimeOffset UTCNowOffset =>
         Clock?.UtcNow ??
-        (WebAPIOffset.HasValue ? DateTimeOffset.UtcNow + WebAPIOffset.Value : DateTimeOffset.UtcNow);
+        (WebAPIOffset.HasValue ?
+             DateTimeOffset.UtcNow + WebAPIOffset.Value :
+             DateTimeOffset.UtcNow);
 
     public StandardTimeSource Source
     {
@@ -54,7 +56,7 @@ public partial class StandardTimeManager : OmenServiceBase<StandardTimeManager>
     protected override void Init()
     {
         var token = cancelSource.Token;
-        _ = QueryAll(token);
+        _ = Task.Run(() => QueryAll(token), token);
     }
 
     private async Task QueryAll(CancellationToken token)

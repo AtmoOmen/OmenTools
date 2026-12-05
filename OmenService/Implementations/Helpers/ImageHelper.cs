@@ -213,8 +213,9 @@ public class ImageHelper
 
     protected override void Init()
     {
-        _ = ProcessDownloadsAsync(globalCancelSource.Token);
-        _ = CleanupLoopAsync(globalCancelSource.Token);
+        var token = globalCancelSource.Token;
+        _ = Task.Run(() => ProcessDownloadsAsync(token), token);
+        _ = Task.Run(() => CleanupLoopAsync(token),      token);
     }
 
     protected override void Uninit()
