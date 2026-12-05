@@ -1,16 +1,16 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 // 石之家玩家搜索结果
 public record RSPlayerSearchResult
 {
-    [JsonProperty("code")]
+    [JsonPropertyName("code")]
     public int Code { get; set; }
 
-    [JsonProperty("msg")]
+    [JsonPropertyName("msg")]
     public string Message { get; set; } = null!;
 
-    [JsonProperty("data")]
+    [JsonPropertyName("data")]
     public List<RSPlayerSearchResultData> Data { get; set; } = null!;
 }

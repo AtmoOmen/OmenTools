@@ -1,36 +1,36 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerSearchResultData
 {
-    [JsonProperty("uuid")]
+    [JsonPropertyName("uuid")]
     public uint UUID { get; set; }
 
-    [JsonProperty("avatar")]
+    [JsonPropertyName("avatar")]
     public string Avatar { get; set; } = null!;
 
-    [JsonProperty("character_name")]
+    [JsonPropertyName("character_name")]
     public string CharacterName { get; set; } = null!;
 
-    [JsonProperty("area_name")]
+    [JsonPropertyName("area_name")]
     public string AreaName { get; set; } = null!;
 
-    [JsonProperty("group_name")]
+    [JsonPropertyName("group_name")]
     public string GroupName { get; set; } = null!;
 
-    [JsonProperty("profile")]
+    [JsonPropertyName("profile")]
     public string Profile { get; set; } = null!;
 
-    [JsonProperty("test_limited_badge")]
+    [JsonPropertyName("test_limited_badge")]
     public uint TestLimitedBadge { get; set; }
 
-    [JsonProperty("posts2_creator_badge")]
+    [JsonPropertyName("posts2_creator_badge")]
     public uint Posts2CreatorBadge { get; set; }
 
-    [JsonProperty("admin_tag")]
+    [JsonPropertyName("admin_tag")]
     public int AdminTag { get; set; }
 
-    [JsonProperty("fansNum")]
+    [JsonPropertyName("fansNum")]
     public uint FansNum { get; set; }
 }

@@ -1,12 +1,12 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.GitHub;
 
 public record GitHubAsset
 {
-    [JsonProperty("name")]
+    [JsonPropertyName("name")]
     public string Name { get; set; } = null!;
 
-    [JsonProperty("download_count")]
+    [JsonPropertyName("download_count")]
     public int DownloadCount { get; set; }
 }

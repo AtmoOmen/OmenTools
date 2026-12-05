@@ -1,15 +1,15 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerHomeInfo
 {
-    [JsonProperty("code")]
+    [JsonPropertyName("code")]
     public int Code { get; set; }
 
-    [JsonProperty("msg")]
+    [JsonPropertyName("msg")]
     public string? Message { get; set; }
 
-    [JsonProperty("data")]
+    [JsonPropertyName("data")]
     public RSPlayerHomeInfoData? Data { get; set; }
 }

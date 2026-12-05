@@ -1,129 +1,129 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerHomeInfoData
 {
-    [JsonProperty("id")]
+    [JsonPropertyName("id")]
     public int ID { get; set; }
 
-    [JsonProperty("uuid")]
+    [JsonPropertyName("uuid")]
     public string? UUID { get; set; }
 
-    [JsonProperty("character_name")]
+    [JsonPropertyName("character_name")]
     public string? CharacterName { get; set; }
 
-    [JsonProperty("area_id")]
+    [JsonPropertyName("area_id")]
     public int AreaID { get; set; }
 
-    [JsonProperty("area_name")]
+    [JsonPropertyName("area_name")]
     public string? AreaName { get; set; }
 
-    [JsonProperty("group_id")]
+    [JsonPropertyName("group_id")]
     public int GroupID { get; set; }
 
-    [JsonProperty("group_name")]
+    [JsonPropertyName("group_name")]
     public string? GroupName { get; set; }
 
-    [JsonProperty("avatar")]
+    [JsonPropertyName("avatar")]
     public string? Avatar { get; set; }
 
-    [JsonProperty("profile")]
+    [JsonPropertyName("profile")]
     public string? Profile { get; set; }
 
-    [JsonProperty("weekday_time")]
+    [JsonPropertyName("weekday_time")]
     public string? WeekdayTime { get; set; }
 
-    [JsonProperty("weekend_time")]
+    [JsonPropertyName("weekend_time")]
     public string? WeekendTime { get; set; }
 
-    [JsonProperty("qq")]
+    [JsonPropertyName("qq")]
     public string Qq { get; set; } = null!;
 
-    [JsonProperty("career_publish")]
+    [JsonPropertyName("career_publish")]
     public int CareerPublish { get; set; }
 
-    [JsonProperty("guild_publish")]
+    [JsonPropertyName("guild_publish")]
     public int GuildPublish { get; set; }
 
-    [JsonProperty("create_time_publish")]
+    [JsonPropertyName("create_time_publish")]
     public int CreateTimePublish { get; set; }
 
-    [JsonProperty("last_login_time_publish")]
+    [JsonPropertyName("last_login_time_publish")]
     public int LastLoginTimePublish { get; set; }
 
-    [JsonProperty("play_time_publish")]
+    [JsonPropertyName("play_time_publish")]
     public int PlayTimePublish { get; set; }
 
-    [JsonProperty("house_info_publish")]
+    [JsonPropertyName("house_info_publish")]
     public int HouseInfoPublish { get; set; }
 
-    [JsonProperty("washing_num_publish")]
+    [JsonPropertyName("washing_num_publish")]
     public int WashingNumPublish { get; set; }
 
-    [JsonProperty("achieve_publish")]
+    [JsonPropertyName("achieve_publish")]
     public int AchievePublish { get; set; }
 
-    [JsonProperty("resently_publish")]
+    [JsonPropertyName("resently_publish")]
     public int ResentlyPublish { get; set; }
 
-    [JsonProperty("experience")]
+    [JsonPropertyName("experience")]
     public string? Experience { get; set; }
 
-    [JsonProperty("theme_id")]
+    [JsonPropertyName("theme_id")]
     public string? ThemeID { get; set; }
 
-    [JsonProperty("test_limited_badge")]
+    [JsonPropertyName("test_limited_badge")]
     public int TestLimitedBadge { get; set; }
 
-    [JsonProperty("posts2_creator_badge")]
+    [JsonPropertyName("posts2_creator_badge")]
     public int Posts2CreatorBadge { get; set; }
 
-    [JsonProperty("admin_tag")]
+    [JsonPropertyName("admin_tag")]
     public int AdminTag { get; set; }
 
-    [JsonProperty("publish_tab")]
+    [JsonPropertyName("publish_tab")]
     public string? PublishTab { get; set; }
 
-    [JsonProperty("achieve_tab")]
+    [JsonPropertyName("achieve_tab")]
     public string? AchieveTab { get; set; }
 
-    [JsonProperty("treasure_times_publish")]
+    [JsonPropertyName("treasure_times_publish")]
     public int TreasureTimesPublish { get; set; }
 
-    [JsonProperty("kill_times_publish")]
+    [JsonPropertyName("kill_times_publish")]
     public int KillTimesPublish { get; set; }
 
-    [JsonProperty("newrank_publish")]
+    [JsonPropertyName("newrank_publish")]
     public int NewrankPublish { get; set; }
 
-    [JsonProperty("crystal_rank_publish")]
+    [JsonPropertyName("crystal_rank_publish")]
     public int CrystalRankPublish { get; set; }
 
-    [JsonProperty("fish_times_publish")]
+    [JsonPropertyName("fish_times_publish")]
     public int FishTimesPublish { get; set; }
 
-    [JsonProperty("collapse_badge")]
+    [JsonPropertyName("collapse_badge")]
     public int CollapseBadge { get; set; }
 
-    [JsonProperty("achieveInfo")]
+    [JsonPropertyName("achieveInfo")]
     public List<RSPlayerHomeInfoAchievement> AchieveInfo { get; set; } = [];
 
-    [JsonProperty("careerLevel")]
+    [JsonPropertyName("careerLevel")]
     public List<RSPlayerHomeInfoCareer> CareerLevel { get; set; } = [];
 
-    [JsonProperty("characterDetail")]
+    [JsonPropertyName("characterDetail")]
     public List<RSPlayerHomeInfoCharacter> CharacterDetail { get; set; } = [];
 
-    [JsonProperty("followFansiNum")]
+    [JsonPropertyName("followFansiNum")]
     public RSPlayerHomeInfoFollow? FollowFansiNum { get; set; }
 
-    [JsonProperty("interactNum")]
+    [JsonPropertyName("interactNum")]
     public int InteractNum { get; set; }
 
-    [JsonProperty("beLikedNum")]
+    [JsonPropertyName("beLikedNum")]
     public string? BeLikedNum { get; set; }
 
-    [JsonProperty("relation")]
+    [JsonPropertyName("relation")]
     public int Relation { get; set; }
 }

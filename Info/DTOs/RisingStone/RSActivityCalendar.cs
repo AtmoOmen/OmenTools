@@ -1,15 +1,15 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSActivityCalendar
 {
-    [JsonProperty("code")]
+    [JsonPropertyName("code")]
     public int Code { get; set; }
 
-    [JsonProperty("msg")]
+    [JsonPropertyName("msg")]
     public string Message { get; set; } = null!;
 
-    [JsonProperty("data")]
+    [JsonPropertyName("data")]
     public List<RSActivityCalendarData> Data { get; set; } = null!;
 }

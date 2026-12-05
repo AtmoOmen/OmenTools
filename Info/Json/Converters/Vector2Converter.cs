@@ -1,35 +1,53 @@
+using System.Globalization;
 using System.Numerics;
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
-namespace OmenTools.Info.Json.Converters;
+namespace OmenTools.Info.JSON.Converters;
 
-public class Vector2Converter : JsonConverter<Vector2>
+/// <summary>
+///     提供 <see cref="Vector2" /> 与 JSON 对象之间的转换。
+/// </summary>
+public sealed class Vector2Converter : JsonConverter<Vector2>
 {
-    public override Vector2 ReadJson(JsonReader reader, Type objectType, Vector2 existingValue, bool hasExistingValue, JsonSerializer serializer)
+    /// <summary>
+    ///     从 JSON 对象读取二维向量, 属性名大小写不敏感。
+    /// </summary>
+    /// <param name="reader">JSON 读取器。</param>
+    /// <param name="typeToConvert">目标类型。</param>
+    /// <param name="options">序列化选项。</param>
+    /// <returns>读取到的二维向量。</returns>
+    public override Vector2 Read
+    (
+        ref Utf8JsonReader    reader,
+        Type                  typeToConvert,
+        JsonSerializerOptions options
+    )
     {
-        if (reader.TokenType != JsonToken.StartObject)
-            throw new JsonException("Expected start of object");
+        if (reader.TokenType != JsonTokenType.StartObject)
+            throw new JsonException("预期对象的起始符。");
 
-        float x = 0, y = 0;
+        float x = 0;
+        float y = 0;
 
         while (reader.Read())
         {
-            if (reader.TokenType == JsonToken.EndObject)
-                return new Vector2(x, y);
+            if (reader.TokenType == JsonTokenType.EndObject)
+                return new(x, y);
 
-            if (reader.TokenType != JsonToken.PropertyName)
-                throw new JsonException("Expected property name");
+            if (reader.TokenType != JsonTokenType.PropertyName)
+                throw new JsonException("预期属性名。");
 
-            var propertyName = reader.Value?.ToString();
+            var propertyName = reader.GetString()?.ToLower(CultureInfo.InvariantCulture);
             reader.Read();
 
-            switch (propertyName?.ToLower())
+            switch (propertyName)
             {
                 case "x":
-                    x = Convert.ToSingle(reader.Value);
+                    x = reader.GetSingle();
                     break;
                 case "y":
-                    y = Convert.ToSingle(reader.Value);
+                    y = reader.GetSingle();
                     break;
                 default:
                     reader.Skip();
@@ -37,16 +55,25 @@ public class Vector2Converter : JsonConverter<Vector2>
             }
         }
 
-        throw new JsonException("Expected end of object");
+        throw new JsonException("预期对象的结束符。");
     }
 
-    public override void WriteJson(JsonWriter writer, Vector2 value, JsonSerializer serializer)
+    /// <summary>
+    ///     将二维向量写入 JSON 对象, 属性名固定为小写。
+    /// </summary>
+    /// <param name="writer">JSON 写入器。</param>
+    /// <param name="value">待写入的二维向量。</param>
+    /// <param name="options">序列化选项。</param>
+    public override void Write
+    (
+        Utf8JsonWriter        writer,
+        Vector2               value,
+        JsonSerializerOptions options
+    )
     {
         writer.WriteStartObject();
-        writer.WritePropertyName("x");
-        writer.WriteValue(value.X);
-        writer.WritePropertyName("y");
-        writer.WriteValue(value.Y);
+        writer.WriteNumber("x", value.X);
+        writer.WriteNumber("y", value.Y);
         writer.WriteEndObject();
     }
 }

@@ -1,24 +1,24 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.GitHub;
 
 public record GitHubRelease
 {
-    [JsonProperty("id")]
+    [JsonPropertyName("id")]
     public int ID { get; set; }
 
-    [JsonProperty("tag_name")]
+    [JsonPropertyName("tag_name")]
     public string TagName { get; set; } = null!;
 
-    [JsonProperty("name")]
+    [JsonPropertyName("name")]
     public string Name { get; set; } = null!;
 
-    [JsonProperty("body")]
+    [JsonPropertyName("body")]
     public string Body { get; set; } = null!;
 
-    [JsonProperty("published_at")]
+    [JsonPropertyName("published_at")]
     public DateTime PublishedAt { get; set; }
 
-    [JsonProperty("assets")]
+    [JsonPropertyName("assets")]
     public List<GitHubAsset> Assets { get; set; } = null!;
 }

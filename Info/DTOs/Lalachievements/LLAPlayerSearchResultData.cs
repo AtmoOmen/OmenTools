@@ -1,18 +1,18 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.Lalachievements;
 
 public record LLAPlayerSearchResultData
 {
-    [JsonProperty("id")]
+    [JsonPropertyName("id")]
     public int CharacterID { get; set; }
 
-    [JsonProperty("name")]
+    [JsonPropertyName("name")]
     public string CharacterName { get; set; } = null!;
 
-    [JsonProperty("iconUrl")]
+    [JsonPropertyName("iconUrl")]
     public string IconURL { get; set; } = null!;
 
-    [JsonProperty("worldId")]
+    [JsonPropertyName("worldId")]
     public uint WorldID { get; set; }
 }

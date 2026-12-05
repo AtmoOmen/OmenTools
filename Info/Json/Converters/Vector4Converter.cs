@@ -1,41 +1,61 @@
+using System.Globalization;
 using System.Numerics;
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
-namespace OmenTools.Info.Json.Converters;
+namespace OmenTools.Info.JSON.Converters;
 
-public class Vector4Converter : JsonConverter<Vector4>
+/// <summary>
+///     提供 <see cref="Vector4" /> 与 JSON 对象之间的转换。
+/// </summary>
+public sealed class Vector4Converter : JsonConverter<Vector4>
 {
-    public override Vector4 ReadJson(JsonReader reader, Type objectType, Vector4 existingValue, bool hasExistingValue, JsonSerializer serializer)
+    /// <summary>
+    ///     从 JSON 对象读取四维向量, 属性名大小写不敏感。
+    /// </summary>
+    /// <param name="reader">JSON 读取器。</param>
+    /// <param name="typeToConvert">目标类型。</param>
+    /// <param name="options">序列化选项。</param>
+    /// <returns>读取到的四维向量。</returns>
+    public override Vector4 Read
+    (
+        ref Utf8JsonReader    reader,
+        Type                  typeToConvert,
+        JsonSerializerOptions options
+    )
     {
-        if (reader.TokenType != JsonToken.StartObject)
-            throw new JsonException("Expected start of object");
+        if (reader.TokenType != JsonTokenType.StartObject)
+            throw new JsonException("预期对象的起始符。");
 
-        float x = 0, y = 0, z = 0, w = 0;
+        float x = 0;
+        float y = 0;
+        float z = 0;
+        float w = 0;
 
         while (reader.Read())
         {
-            if (reader.TokenType == JsonToken.EndObject)
-                return new Vector4(x, y, z, w);
+            if (reader.TokenType == JsonTokenType.EndObject)
+                return new(x, y, z, w);
 
-            if (reader.TokenType != JsonToken.PropertyName)
-                throw new JsonException("Expected property name");
+            if (reader.TokenType != JsonTokenType.PropertyName)
+                throw new JsonException("预期属性名。");
 
-            var propertyName = reader.Value?.ToString();
+            var propertyName = reader.GetString()?.ToLower(CultureInfo.InvariantCulture);
             reader.Read();
 
-            switch (propertyName?.ToLower())
+            switch (propertyName)
             {
                 case "x":
-                    x = Convert.ToSingle(reader.Value);
+                    x = reader.GetSingle();
                     break;
                 case "y":
-                    y = Convert.ToSingle(reader.Value);
+                    y = reader.GetSingle();
                     break;
                 case "z":
-                    z = Convert.ToSingle(reader.Value);
+                    z = reader.GetSingle();
                     break;
                 case "w":
-                    w = Convert.ToSingle(reader.Value);
+                    w = reader.GetSingle();
                     break;
                 default:
                     reader.Skip();
@@ -43,20 +63,27 @@ public class Vector4Converter : JsonConverter<Vector4>
             }
         }
 
-        throw new JsonException("Expected end of object");
+        throw new JsonException("预期对象的结束符。");
     }
 
-    public override void WriteJson(JsonWriter writer, Vector4 value, JsonSerializer serializer)
+    /// <summary>
+    ///     将四维向量写入 JSON 对象, 属性名固定为小写。
+    /// </summary>
+    /// <param name="writer">JSON 写入器。</param>
+    /// <param name="value">待写入的四维向量。</param>
+    /// <param name="options">序列化选项。</param>
+    public override void Write
+    (
+        Utf8JsonWriter        writer,
+        Vector4               value,
+        JsonSerializerOptions options
+    )
     {
         writer.WriteStartObject();
-        writer.WritePropertyName("x");
-        writer.WriteValue(value.X);
-        writer.WritePropertyName("y");
-        writer.WriteValue(value.Y);
-        writer.WritePropertyName("z");
-        writer.WriteValue(value.Z);
-        writer.WritePropertyName("w");
-        writer.WriteValue(value.W);
+        writer.WriteNumber("x", value.X);
+        writer.WriteNumber("y", value.Y);
+        writer.WriteNumber("z", value.Z);
+        writer.WriteNumber("w", value.W);
         writer.WriteEndObject();
     }
 }

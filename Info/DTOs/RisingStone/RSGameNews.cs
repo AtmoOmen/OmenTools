@@ -1,15 +1,15 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSGameNews
 {
-    [JsonProperty("code")]
+    [JsonPropertyName("code")]
     public int Code { get; set; }
 
-    [JsonProperty("message")]
+    [JsonPropertyName("message")]
     public string Message { get; set; } = null!;
 
-    [JsonProperty("data")]
+    [JsonPropertyName("data")]
     public List<RSGameNewsData> Data { get; set; } = null!;
 }

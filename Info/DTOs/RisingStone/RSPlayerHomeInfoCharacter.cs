@@ -1,66 +1,66 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerHomeInfoCharacter
 {
-    [JsonProperty("create_time")]
+    [JsonPropertyName("create_time")]
     public string? CreateTime { get; set; }
 
-    [JsonProperty("gender")]
+    [JsonPropertyName("gender")]
     public string? Gender { get; set; }
 
-    [JsonProperty("last_login_time")]
+    [JsonPropertyName("last_login_time")]
     public string? LastLoginTime { get; set; }
 
-    [JsonProperty("race")]
+    [JsonPropertyName("race")]
     public string? Race { get; set; }
 
-    [JsonProperty("character_name")]
+    [JsonPropertyName("character_name")]
     public string? CharacterName { get; set; }
 
-    [JsonProperty("area_id")]
+    [JsonPropertyName("area_id")]
     public int AreaID { get; set; }
 
-    [JsonProperty("play_time")]
+    [JsonPropertyName("play_time")]
     public string? PlayTime { get; set; }
 
-    [JsonProperty("house_info")]
+    [JsonPropertyName("house_info")]
     public string? HouseInfo { get; set; }
 
-    [JsonProperty("house_remain_day")]
+    [JsonPropertyName("house_remain_day")]
     public string? HouseRemainDay { get; set; }
 
-    [JsonProperty("group_id")]
+    [JsonPropertyName("group_id")]
     public int GroupID { get; set; }
 
-    [JsonProperty("guild_name")]
+    [JsonPropertyName("guild_name")]
     public string? GuildName { get; set; }
 
-    [JsonProperty("fc_id")]
+    [JsonPropertyName("fc_id")]
     public string? FcID { get; set; }
 
-    [JsonProperty("tribe")]
+    [JsonPropertyName("tribe")]
     public string? Tribe { get; set; }
 
-    [JsonProperty("guild_tag")]
+    [JsonPropertyName("guild_tag")]
     public string? GuildTag { get; set; }
 
-    [JsonProperty("washing_num")]
+    [JsonPropertyName("washing_num")]
     public int WashingNum { get; set; }
 
-    [JsonProperty("treasure_times")]
+    [JsonPropertyName("treasure_times")]
     public string? TreasureTimes { get; set; }
 
-    [JsonProperty("kill_times")]
+    [JsonPropertyName("kill_times")]
     public string? KillTimes { get; set; }
 
-    [JsonProperty("newrank")]
+    [JsonPropertyName("newrank")]
     public string? Newrank { get; set; }
 
-    [JsonProperty("crystal_rank")]
+    [JsonPropertyName("crystal_rank")]
     public string? CrystalRank { get; set; }
 
-    [JsonProperty("fish_times")]
+    [JsonPropertyName("fish_times")]
     public string? FishTimes { get; set; }
 }

@@ -1,12 +1,12 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerHomeInfoFollow
 {
-    [JsonProperty("followNum")]
+    [JsonPropertyName("followNum")]
     public int FollowNum { get; set; }
 
-    [JsonProperty("fansNum")]
+    [JsonPropertyName("fansNum")]
     public int FansNum { get; set; }
 }

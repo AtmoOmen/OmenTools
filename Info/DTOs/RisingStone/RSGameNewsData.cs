@@ -1,27 +1,27 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSGameNewsData
 {
-    [JsonProperty("id")]
+    [JsonPropertyName("id")]
     public uint ID { get; set; }
 
-    [JsonProperty("title")]
+    [JsonPropertyName("title")]
     public string Title { get; set; } = null!;
 
-    [JsonProperty("author")]
+    [JsonPropertyName("author")]
     public string Author { get; set; } = null!;
 
-    [JsonProperty("home_image_path")]
+    [JsonPropertyName("home_image_path")]
     public string HomeImagePath { get; set; } = null!;
 
-    [JsonProperty("publish_date")]
+    [JsonPropertyName("publish_date")]
     public string PublishDate { get; set; } = null!;
 
-    [JsonProperty("summary")]
+    [JsonPropertyName("summary")]
     public string Summary { get; set; } = null!;
 
-    [JsonProperty("sort_index")]
+    [JsonPropertyName("sort_index")]
     public int SortIndex { get; set; }
 }

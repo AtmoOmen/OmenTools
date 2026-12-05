@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using Newtonsoft.Json;
+using System.Text.Json;
 
 namespace OmenTools.Extensions;
 
@@ -36,7 +36,7 @@ public static class CommonExtension
             Convert.ToBase64String(Encoding.UTF8.GetBytes(config.ToJSON()));
 
         public string ToJSON() =>
-            JsonConvert.SerializeObject(config, JsonSerializerSettings.GetShared());
+            JsonSerializer.Serialize(config, JsonSerializerOptions.GetSharedForType(typeof(T)));
     }
 
     extension(string textData)
@@ -44,7 +44,7 @@ public static class CommonExtension
         public T? FromJSON<T>() where T : class =>
             string.IsNullOrEmpty(textData) ?
                 null :
-                JsonConvert.DeserializeObject<T>(textData, JsonSerializerSettings.GetShared());
+                JsonSerializer.Deserialize<T>(textData, JsonSerializerOptions.GetSharedForType(typeof(T)));
 
         public T? FromJSONBase64<T>() where T : class =>
             string.IsNullOrEmpty(textData) ?

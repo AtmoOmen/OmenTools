@@ -1,5 +1,5 @@
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using OmenTools.Dalamud.Abstractions;
 using OmenTools.Dalamud.Attributes;
 
@@ -8,7 +8,7 @@ namespace OmenTools.Dalamud;
 public static class RaphaelIPC
 {
     public const string INTERNAL_NAME = "Raphael.Dalamud";
-    
+
     public static bool IsPluginEnabled() =>
         IDalamudPluginInterface.Instance().IsPluginEnabled(INTERNAL_NAME);
 
@@ -87,12 +87,12 @@ public sealed class RaphaelCalculationConfig
     public int?  StellarSteadyHand    { get; init; }
 
     internal string ToJSON() =>
-        JsonConvert.SerializeObject(this, JSONSettings);
+        JsonSerializer.Serialize(this, JSONOptions);
 
-    private static readonly JsonSerializerSettings JSONSettings = new()
+    private static readonly JsonSerializerOptions JSONOptions = new()
     {
-        NullValueHandling = NullValueHandling.Ignore,
-        ContractResolver  = new CamelCasePropertyNamesContractResolver()
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        PropertyNamingPolicy   = JsonNamingPolicy.CamelCase
     };
 }
 

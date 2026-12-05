@@ -1,21 +1,21 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerHomeInfoCareer
 {
-    [JsonProperty("career")]
+    [JsonPropertyName("career")]
     public string? Career { get; set; }
 
-    [JsonProperty("character_level")]
+    [JsonPropertyName("character_level")]
     public string? CharacterLevel { get; set; }
 
-    [JsonProperty("part_date")]
+    [JsonPropertyName("part_date")]
     public string? PartDate { get; set; }
 
-    [JsonProperty("update_date")]
+    [JsonPropertyName("update_date")]
     public string? UpdateDate { get; set; }
 
-    [JsonProperty("career_type")]
+    [JsonPropertyName("career_type")]
     public string? CareerType { get; set; }
 }

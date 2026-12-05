@@ -1,36 +1,36 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSActivityCalendarData
 {
-    [JsonProperty("id")]
+    [JsonPropertyName("id")]
     public uint ID { get; set; }
 
-    [JsonProperty("name")]
+    [JsonPropertyName("name")]
     public string Name { get; set; } = null!;
 
-    [JsonProperty("url")]
+    [JsonPropertyName("url")]
     public string URL { get; set; } = null!;
 
-    [JsonProperty("begin_time")]
+    [JsonPropertyName("begin_time")]
     public int BeginTime { get; set; }
 
-    [JsonProperty("end_time")]
+    [JsonPropertyName("end_time")]
     public int EndTime { get; set; }
 
-    [JsonProperty("weight")]
+    [JsonPropertyName("weight")]
     public uint Weight { get; set; }
 
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public string Color { get; set; } = null!;
 
-    [JsonProperty("type")]
+    [JsonPropertyName("type")]
     public int Type { get; set; }
 
-    [JsonProperty("daoyu_sw")]
+    [JsonPropertyName("daoyu_sw")]
     public int DaoyuSw { get; set; }
 
-    [JsonProperty("banner_url")]
+    [JsonPropertyName("banner_url")]
     public string? BannerURL { get; set; }
 }

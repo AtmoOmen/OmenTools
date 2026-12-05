@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+using System.Text.Json;
 using OmenTools.Dalamud;
 
 namespace OmenTools.OmenService.Abstractions;
@@ -117,7 +117,7 @@ public abstract class OmenServiceBase
                 jsonString = File.ReadAllText(ConfigFilePath);
             }
 
-            return JsonConvert.DeserializeObject<T>(jsonString, JsonSerializerSettings.GetShared());
+            return JsonSerializer.Deserialize<T>(jsonString, JsonSerializerOptions.GetShared());
         }
         catch (Exception ex)
         {
@@ -144,7 +144,7 @@ public abstract class OmenServiceBase
         {
             ArgumentNullException.ThrowIfNull(config);
 
-            var jsonString = JsonConvert.SerializeObject(config, Formatting.Indented, JsonSerializerSettings.GetShared());
+            var jsonString = JsonSerializer.Serialize(config, JsonSerializerOptions.GetSharedIndented());
             SecureSaveHelper.Instance().WriteAllText(ConfigFilePath, jsonString);
         }
         catch (Exception ex)

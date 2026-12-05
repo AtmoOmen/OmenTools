@@ -1,21 +1,21 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace OmenTools.Info.DTOs.RisingStone;
 
 public record RSPlayerAchievementSearchData
 {
-    [JsonProperty("event_type")]
+    [JsonPropertyName("event_type")]
     public string EventType { get; set; } = string.Empty;
 
-    [JsonProperty("detail")]
+    [JsonPropertyName("detail")]
     public string Detail { get; set; } = string.Empty;
 
-    [JsonProperty("event_type_id")]
+    [JsonPropertyName("event_type_id")]
     public uint EventTypeID { get; set; }
 
-    [JsonProperty("log_time")]
+    [JsonPropertyName("log_time")]
     public DateTime LogTime { get; set; }
 
-    [JsonProperty("part_date")]
+    [JsonPropertyName("part_date")]
     public DateTime PartDate { get; set; }
 }
